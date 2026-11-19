@@ -23,7 +23,6 @@ final class Context
     private $attributes = [];
     private $version;
     private $groups;
-    private $maxDepth;
     private $isMaxDepthEnabled;
     private $serializeNull;
 
@@ -56,24 +55,14 @@ final class Context
         return $this->attributes;
     }
 
-    /**
-     * @param string|null $version
-     */
-    public function setVersion($version): self
+    public function setVersion(string $version): self
     {
-        if (is_int($version)) {
-            @trigger_error(sprintf('Passing integers as version numbers to %s() is deprecated since FOSRestBundle 2.8. Starting with 3.0 strings will be enforced.', __METHOD__), E_USER_DEPRECATED);
-        }
-
         $this->version = $version;
 
         return $this;
     }
 
-    /**
-     * @return string|int|null
-     */
-    public function getVersion()
+    public function getVersion(): ?string
     {
         return $this->version;
     }
@@ -122,40 +111,11 @@ final class Context
      *
      * @param string[]|null $groups
      */
-    public function setGroups(array $groups = null): self
+    public function setGroups(?array $groups = null): self
     {
         $this->groups = $groups;
 
         return $this;
-    }
-
-    /**
-     * Sets the normalization max depth.
-     *
-     * @deprecated since 2.1, to be removed in 3.0. Use {@link self::enableMaxDepth()} and {@link self::disableMaxDepth()} instead
-     */
-    public function setMaxDepth(?int $maxDepth): self
-    {
-        if (1 === func_num_args() || func_get_arg(1)) {
-            @trigger_error(sprintf('%s is deprecated since version 2.1 and will be removed in 3.0. Use %s::enableMaxDepth() and %s::disableMaxDepth() instead.', __METHOD__, __CLASS__, __CLASS__), E_USER_DEPRECATED);
-        }
-        $this->maxDepth = $maxDepth;
-
-        return $this;
-    }
-
-    /**
-     * Gets the normalization max depth.
-     *
-     * @deprecated since version 2.1, to be removed in 3.0. Use {@link self::isMaxDepthEnabled()} instead
-     */
-    public function getMaxDepth(): ?int
-    {
-        if (0 === func_num_args() || func_get_arg(0)) {
-            @trigger_error(sprintf('%s is deprecated since version 2.1 and will be removed in 3.0. Use %s::isMaxDepthEnabled() instead.', __METHOD__, __CLASS__), E_USER_DEPRECATED);
-        }
-
-        return $this->maxDepth;
     }
 
     public function enableMaxDepth(): self
@@ -206,7 +166,7 @@ final class Context
      *
      * Notice: This method only applies to the JMS serializer adapter.
      */
-    public function addExclusionStrategy(ExclusionStrategyInterface $exclusionStrategy)
+    public function addExclusionStrategy(ExclusionStrategyInterface $exclusionStrategy): void
     {
         $this->exclusionStrategies[] = $exclusionStrategy;
     }

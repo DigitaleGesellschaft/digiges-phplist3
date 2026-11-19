@@ -16,17 +16,12 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @author Ener-Getick <egetick@gmail.com>
- *
- * @final since 2.8
  */
-class HeaderVersionResolver implements VersionResolverInterface
+final class HeaderVersionResolver implements VersionResolverInterface
 {
     private $headerName;
 
-    /**
-     * @param string $headerName
-     */
-    public function __construct($headerName)
+    public function __construct(string $headerName)
     {
         $this->headerName = $headerName;
     }
@@ -34,7 +29,7 @@ class HeaderVersionResolver implements VersionResolverInterface
     /**
      * {@inheritdoc}
      */
-    public function resolve(Request $request)
+    public function resolve(Request $request): ?string
     {
         if (!$request->headers->has($this->headerName)) {
             return null;

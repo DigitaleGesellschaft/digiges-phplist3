@@ -11,6 +11,7 @@
 
 namespace FOS\RestBundle\Serializer\Normalizer;
 
+use FOS\RestBundle\Serializer\Serializer;
 use FOS\RestBundle\Util\ExceptionValueMap;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,11 +37,11 @@ final class FlattenExceptionNormalizer implements NormalizerInterface
         $this->rfc7807 = $rfc7807;
     }
 
-    public function normalize($exception, $format = null, array $context = [])
+    public function normalize($exception, $format = null, array $context = []): array
     {
         if (isset($context['status_code'])) {
             $statusCode = $context['status_code'];
-        } elseif (false === $statusCode = $this->statusCodeMap->resolveFromClassName($exception->getClass())) {
+        } elseif (null === $statusCode = $this->statusCodeMap->resolveFromClassName($exception->getClass())) {
             $statusCode = $exception->getStatusCode();
         }
 
@@ -73,8 +74,29 @@ final class FlattenExceptionNormalizer implements NormalizerInterface
         }
     }
 
-    public function supportsNormalization($data, $format = null)
+    public function supportsNormalization($data, $format = null, array $context = []): bool
     {
-        return $data instanceof FlattenException;
+        if (!($data instanceof FlattenException)) {
+            return false;
+        }
+
+        // we are in fos rest context
+        if (!empty($context[Serializer::FOS_BUNDLE_SERIALIZATION_CONTEXT])) {
+            return true;
+        }
+
+        // we are in messenger context
+        if (!empty($context['messenger_serialization'])) { // Serializer::MESSENGER_SERIALIZATION_CONTEXT
+            return false;
+        }
+
+        return true;
+    }
+
+    public function getSupportedTypes(?string $format): array
+    {
+        return [
+            FlattenException::class => false,
+        ];
     }
 }

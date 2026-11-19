@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PhpList\RestApiClient\Endpoint;
+
+use PhpList\RestApiClient\Client;
+use PhpList\RestApiClient\Entity\Campaign;
+use PhpList\RestApiClient\Exception\ApiException;
+use PhpList\RestApiClient\Exception\NotFoundException;
+use PhpList\RestApiClient\Exception\ValidationException;
+use PhpList\RestApiClient\Request\Campaign\CreateCampaignRequest;
+use PhpList\RestApiClient\Request\Campaign\UpdateCampaignRequest;
+use PhpList\RestApiClient\Response\Campaign\CampaignCollection;
+
+/**
+ * Client for campaign-related API endpoints.
+ */
+class CampaignClient
+{
+    /**
+     * @var Client The API client
+     */
+    private Client $client;
+
+    /**
+     * CampaignClient constructor.
+     *
+     * @param Client $client The API client
+     */
+    public function __construct(Client $client)
+    {
+        $this->client = $client;
+    }
+
+
+    /**
+     * Get a list of campaigns.
+     *
+     * @param int|null $afterId The ID to start from for pagination
+     * @param int $limit The maximum number of items to return
+     * @param string|null $subject Filter campaigns by subject
+     * @return CampaignCollection The list of campaigns
+     * @throws ApiException If an API error occurs
+     */
+    public function getCampaigns(?int $afterId = null, int $limit = 25, ?string $subject = null): CampaignCollection
+    {
+        $queryParams = ['limit' => $limit];
+
+        if ($afterId !== null) {
+            $queryParams['after_id'] = $afterId;
+        }
+
+        if ($subject !== null) {
+            $queryParams['subject'] = $subject;
+        }
+
+        $response = $this->client->get('campaigns', $queryParams);
+        return new CampaignCollection($response);
+    }
+
+    /**
+     * Get a campaign by ID.
+     *
+     * @param int $id The campaign ID
+     * @return Campaign The campaign data
+     * @throws NotFoundException If the campaign is not found
+     * @throws ApiException If an API error occurs
+     */
+    public function getCampaign(int $id): Campaign
+    {
+        $response = $this->client->get('campaigns/' . $id);
+        return new Campaign($response);
+    }
+
+    /**
+     * Create a new campaign.
+     *
+     * @param CreateCampaignRequest $request The campaign data
+     * @return Campaign The created campaign
+     * @throws ValidationException If validation fails
+     * @throws ApiException If an API error occurs
+     */
+    public function createCampaign(CreateCampaignRequest $request): Campaign
+    {
+        $response = $this->client->post('campaigns', $request->toArray());
+        return new Campaign($response);
+    }
+
+    /**
+     * Update a campaign.
+     *
+     * @param int $id The campaign ID
+     * @param UpdateCampaignRequest $request The campaign data
+     * @return Campaign The updated campaign
+     * @throws NotFoundException If the campaign is not found
+     * @throws ValidationException If validation fails
+     * @throws ApiException If an API error occurs
+     */
+    public function updateCampaign(int $id, UpdateCampaignRequest $request): Campaign
+    {
+        $response = $this->client->put('campaigns/' . $id, $request->toArray());
+        return new Campaign($response);
+    }
+
+    public function updateCampaignStatus(int $id, string $status): Campaign
+    {
+        $response = $this->client->patch('campaigns/' . $id, ['status' => $status]);
+        return new Campaign($response);
+    }
+
+    public function copyCampaign(int $id): Campaign
+    {
+        $response = $this->client->post('campaigns/' . $id);
+        return new Campaign($response);
+    }
+
+    /**
+     * Delete a campaign.
+     *
+     * @param int $id The campaign ID
+     * @throws NotFoundException If the campaign is not found
+     * @throws ApiException If an API error occurs
+     */
+    public function deleteCampaign(int $id): void
+    {
+        $this->client->delete('campaigns/' . $id);
+    }
+
+    /**
+     * send campaign.
+     *
+     * @param int $id The campaign ID
+     * @throws NotFoundException If the campaign is not found
+     * @throws ApiException If an API error occurs
+     */
+    public function sendCampaign(int $id): void
+    {
+        $this->client->post('campaigns/' . $id . '/send');
+    }
+
+    /**
+     * resend campaign to specified lists subscribers
+     *
+     * @param int $id The campaign ID
+     * @param array $listIds The list IDs to resend to
+     * @throws NotFoundException If the campaign is not found
+     * @throws ApiException If an API error occurs
+     */
+    public function resendCampaign(int $id, array $listIds): void
+    {
+        $this->client->post('campaigns/' . $id . '/resend', ['list_ids' => $listIds]);
+    }
+
+    /**
+     * test send campaign to specified lists subscribers
+     *
+     * @param int $id The campaign ID
+     * @param array $emails The target subscribers emails
+     * @throws NotFoundException If the campaign is not found
+     * @throws ApiException If an API error occurs
+     */
+    public function testSendCampaign(int $id, array $emails): void
+    {
+        $this->client->post('campaigns/' . $id . '/test-send', ['emails' => $emails]);
+    }
+}

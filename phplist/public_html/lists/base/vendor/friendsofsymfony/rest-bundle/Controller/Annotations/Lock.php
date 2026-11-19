@@ -15,10 +15,12 @@ namespace FOS\RestBundle\Controller\Annotations;
  * LOCK Route annotation class.
  *
  * @Annotation
+ * @NamedArgumentConstructor
  * @Target("METHOD")
  *
  * @author Maximilian Bosch <maximilian.bosch.27@gmail.com>
  */
+#[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_METHOD)]
 class Lock extends Route
 {
     public function getMethod()

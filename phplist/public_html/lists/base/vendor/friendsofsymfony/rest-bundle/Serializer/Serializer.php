@@ -18,20 +18,12 @@ use FOS\RestBundle\Context\Context;
  */
 interface Serializer
 {
-    /**
-     * @param mixed  $data
-     * @param string $format
-     *
-     * @return string
-     */
-    public function serialize($data, $format, Context $context);
+    public const FOS_BUNDLE_SERIALIZATION_CONTEXT = 'fos_bundle_serialization';
 
     /**
-     * @param string $data
-     * @param string $type
-     * @param string $format
-     *
-     * @return mixed
+     * @return string
      */
-    public function deserialize($data, $type, $format, Context $context);
+    public function serialize($data, string $format, Context $context);
+
+    public function deserialize(string $data, string $type, string $format, Context $context);
 }

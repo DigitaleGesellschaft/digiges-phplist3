@@ -174,15 +174,16 @@ END;
     /**
      * Generate the javascript to configure CKEditor.
      *
+     * @see https://ckeditor.com/docs/ckeditor4/latest/guide/dev_disallowed_content.html#how-to-allow-everything-except
+     *
      * @param string $fieldname Name to be used on the textarea field
      * @param int    $width     Width of the editor area
      * @param int    $height    Width of the editor area
-     * @param string $toolbar   The toolbar to use
      *
      * @return array [0] the javascript
      *               [1] additional html for warning messages
      */
-    private function editorScript($fieldname, $width, $height, $toolbar = null)
+    private function editorScript($fieldname, $width, $height)
     {
         global $website, $public_scheme, $systemroot;
 
@@ -196,7 +197,17 @@ END;
             );
         }
         $settings = array();
-        $settings[] = 'allowedContent: true';
+        $settings[] = <<<END
+allowedContent: {
+    $1: {
+        elements: CKEDITOR.dtd,
+        attributes: true,
+        styles: true,
+        classes: true
+    }
+}
+END;
+        $settings[] = 'versionCheck: false';
 
         if ($fieldname == 'template' || ($fieldname == 'message' && getConfig('ckeditor_fullmessage'))) {
             $settings[] = 'fullPage: true';
@@ -269,19 +280,23 @@ END;
         if ($height) {
             $settings[] = "height: $height";
         }
-
-        if ($toolbar) {
-            $settings[] = "toolbar: '$toolbar'";
-        }
         $configSettings = implode(",\n", $settings);
         $script = <<<END
-            CKEDITOR.replace(
-                '$fieldname',
-                {
-                    $configSettings
-                }
-            );
+CKEDITOR.replace(
+    '$fieldname',
+    {
+        $configSettings
+    }
+);
+
 END;
+        if (getConfig('ckeditor_disallow')) {
+            // add disallowed content to any specified in the custom config file
+            $script .= <<<'END'
+CKEDITOR.config.disallowedContent = 'script; *[on*]; iframe;' + CKEDITOR.config.disallowedContent;
+
+END;
+        }
 
         return array($script, $html);
     }
@@ -295,7 +310,7 @@ END;
             : '';
         $this->settings = array(
             'ckeditor_url' => array(
-                'value' => '//cdn.ckeditor.com/4.14.1/full/ckeditor.js',
+                'value' => '//cdn.ckeditor.com/4.22.1/full/ckeditor.js',
                 'description' => 'URL of ckeditor.js',
                 'type' => 'text',
                 'allowempty' => 0,
@@ -308,24 +323,6 @@ END;
                 'allowempty' => 1,
                 'category' => 'CKEditor',
             ),
-            'ckeditor_width' => array(
-                'value' => 600,
-                'description' => 'Width in px of CKeditor Area',
-                'type' => 'integer',
-                'allowempty' => 0,
-                'min' => 100,
-                'max' => 800,
-                'category' => 'CKEditor',
-            ),
-            'ckeditor_height' => array(
-                'value' => 600,
-                'description' => 'Height in px of CKeditor Area',
-                'type' => 'integer',
-                'allowempty' => 0,
-                'min' => 100,
-                'max' => 800,
-                'category' => 'CKEditor',
-            ),
             'ckeditor_fullmessage' => array(
                 'description' => 'Allow messages to be edited as full HTML pages',
                 'type' => 'boolean',
@@ -333,7 +330,37 @@ END;
                 'allowempty' => true,
                 'category' => 'CKEditor',
             ),
+            'ckeditor_disallow' => array(
+                'description' => 'Disallow javascript',
+                'type' => 'boolean',
+                'value' => '1',
+                'allowempty' => true,
+                'category' => 'CKEditor',
+            ),
         );
+
+        if (isset($_SESSION['ui']) && $_SESSION['ui'] == 'dressprow') {
+            $this->settings += [
+                'ckeditor_width' => [
+                    'value' => 600,
+                    'description' => 'Width in px of CKeditor Area',
+                    'type' => 'integer',
+                    'allowempty' => 0,
+                    'min' => 100,
+                    'max' => 800,
+                    'category' => 'CKEditor',
+                ],
+                'ckeditor_height' => [
+                    'value' => 600,
+                    'description' => 'Height in px of CKeditor Area',
+                    'type' => 'integer',
+                    'allowempty' => 0,
+                    'min' => 100,
+                    'max' => 800,
+                    'category' => 'CKEditor',
+                ],
+            ];
+        }
 
         if ($this->kcEnabled) {
             $this->settings += array(
@@ -425,13 +452,12 @@ END;
      * @param string $content   The content to be displayed
      * @param int    $width     Width of the editor area
      * @param int    $height    Width of the editor area
-     * @param string $toolbar   The toolbar to use
      *
      * @return string the complete html and script to display the editor
      */
-    public function createEditor($fieldname, $content, $width = null, $height = null, $toolbar = null)
+    public function createEditor($fieldname, $content, $width = null, $height = null)
     {
-        list($ckScript, $html) = $this->editorScript($fieldname, $width, $height, $toolbar);
+        list($ckScript, $html) = $this->editorScript($fieldname, $width, $height);
 
         $ckeditorUrl = getConfig('ckeditor_url');
         $host = parse_url($ckeditorUrl, PHP_URL_HOST);

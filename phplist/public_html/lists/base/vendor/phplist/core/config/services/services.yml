@@ -1,0 +1,284 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  PhpList\Core\Domain\Subscription\Service\SubscriberCsvExporter:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Subscription\Service\SubscriberCsvImporter:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Messaging\Service\EmailService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\MessageForwardService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\ForwardingGuard:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\ForwardContentService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\ForwardDeliveryService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\ForwardingStatsService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Subscription\Service\SubscriberDeletionService:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Subscription\Service\SubscribePageConfigMigrationService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Subscription\Service\Manager\SubscribePageManager:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\MessageProcessingPreparator:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Analytics\Service\LinkTrackService:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Analytics\Service\UserMessageService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\SendRateLimiter:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $mailqueueBatchSize: '%messaging.mail_queue_batch_size%'
+      $mailqueueBatchPeriod: '%messaging.mail_queue_period%'
+      $mailqueueThrottle: '%messaging.mail_queue_throttle%'
+
+  PhpList\Core\Domain\Common\SystemInfoCollector:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\OnceCacheGuard:
+    autowire: true
+    autoconfigure: true
+
+  # Html to Text converter used by mail constructors
+  PhpList\Core\Domain\Common\Html2Text:
+    autowire: true
+    autoconfigure: true
+
+  # Rewrites relative asset URLs in fetched HTML to absolute ones
+  PhpList\Core\Domain\Common\HtmlUrlRewriter:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\PdfGenerator:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\AttachmentAdder:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\AttachmentDownloadService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Configuration\Service\UserPersonalizer:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\FileHelper:
+    autowire: true
+    autoconfigure: true
+
+  # External image caching/downloading helper used by TemplateImageEmbedder
+  PhpList\Core\Domain\Common\Service\ExternalImageService:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $tempDir: '%kernel.cache_dir%'
+      # Use literal defaults if parameters are not defined in this environment
+      $externalImageMaxAge: 0
+      $externalImageMaxSize: 204800
+      $externalImageTimeout: 30
+
+  # Embed images from templates and filesystem into HTML emails
+  PhpList\Core\Domain\Messaging\Service\TemplateImageEmbedder:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $documentRoot: '%kernel.project_dir%/public'
+      # Reuse upload_images_dir for editorImagesDir if a dedicated parameter is absent
+      $editorImagesDir: '%phplist.upload_images_dir%'
+      $embedExternalImages: '%messaging.embed_external_images%'
+      $embedUploadedImages: '%messaging.embed_uploaded_images%'
+      $uploadImagesDir: '%phplist.upload_images_dir%'
+
+  PhpList\Core\Domain\Messaging\Service\RateLimitedCampaignMailer:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Bounce\Service\ConsecutiveBounceHandler:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $unsubscribeThreshold: '%imap_bounce.unsubscribe_threshold%'
+      $blacklistThreshold: '%imap_bounce.blacklist_threshold%'
+
+  Webklex\PHPIMAP\ClientManager: ~
+
+  PhpList\Core\Bounce\Service\WebklexImapClientFactory:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $mailbox: '%imap_bounce.mailbox%'#  e.g. "{imap.example.com:993/imap/ssl}INBOX" or "/var/mail/user"
+      $host: '%imap_bounce.host%'
+      $port: '%imap_bounce.port%'
+      $encryption: '%imap_bounce.encryption%'
+      $username: '%imap_bounce.email%'
+      $password: '%imap_bounce.password%'
+      $protocol: '%imap_bounce.protocol%'
+
+  PhpList\Core\Domain\Common\Mail\NativeImapMailReader:
+    arguments:
+      $username: '%imap_bounce.email%'
+      $password: '%imap_bounce.password%'
+
+  PhpList\Core\Bounce\Service\NativeBounceProcessingService:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $purgeProcessed: '%imap_bounce.purge%'
+      $purgeUnprocessed: '%imap_bounce.purge_unprocessed%'
+
+  PhpList\Core\Bounce\Service\WebklexBounceProcessingService:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $purgeProcessed: '%imap_bounce.purge%'
+      $purgeUnprocessed: '%imap_bounce.purge_unprocessed%'
+
+  PhpList\Core\Bounce\Service\LockService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Bounce\Service\SubscriberBlacklistService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Bounce\Service\MessageParser:
+    autowire: true
+    autoconfigure: true
+
+  _instanceof:
+    PhpList\Core\Bounce\Service\Handler\BounceActionHandlerInterface:
+      tags:
+        - { name: 'phplist.bounce_action_handler' }
+
+  PhpList\Core\Domain\Messaging\Service\Handler\:
+    autowire: true
+    autoconfigure: true
+    resource: '../../src/Domain/Messaging/Service/Handler/*Handler.php'
+
+  PhpList\Core\Domain\Messaging\Service\MaxProcessTimeLimiter:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $maxSeconds: '%messaging.max_process_time%'
+
+  PhpList\Core\Domain\Identity\Service\PermissionChecker:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Identity\Service\AdminNotifier:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Identity\Service\AdminCopyEmailSender:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Configuration\Service\MessagePlaceholderProcessor:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $placeholderResolvers: !tagged_iterator phplist.placeholder_resolver
+      $patternResolvers: !tagged_iterator phplist.pattern_resolver
+      $supportingResolvers: !tagged_iterator phplist.supporting_placeholder_resolver
+
+  PhpList\Core\Domain\Configuration\Service\LegacyUrlBuilder:
+    autowire: true
+    autoconfigure: true
+
+  cache.app.simple:
+    class: Symfony\Component\Cache\Psr16Cache
+    arguments: [ '@cache.app' ]
+
+  Psr\SimpleCache\CacheInterface: '@cache.app.simple'
+
+  PhpList\Core\Domain\Messaging\Service\MailSizeChecker:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $maxMailSize: '%messaging.max_mail_size%'
+
+  # Loads and normalises message data for campaigns
+  PhpList\Core\Domain\Messaging\Service\MessageDataLoader:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $defaultMessageAge: '%app.config.default_message_age%'
+
+  # Common helpers required by precache/message building
+  PhpList\Core\Domain\Common\TextParser:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\RemotePageFetcher:
+    autowire: true
+    autoconfigure: true
+
+  # Pre-caches base message content (HTML/Text/template) for campaigns
+  PhpList\Core\Domain\Messaging\Service\MessagePrecacheService:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $useManualTextPart: '%messaging.use_manual_text_part%'
+      $uploadImageDir: '%phplist.upload_images_dir%'
+      $publicSchema: '%phplist.public_schema%'
+
+  PhpList\Core\Domain\Common\Service\UploadService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\Service\DirectoryListingService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Common\Storage\UploadStorageInterface:
+    alias: PhpList\Core\Domain\Common\Storage\LocalUploadStorage
+
+  PhpList\Core\Domain\Common\Storage\LocalUploadStorage:
+    autowire: true
+    autoconfigure: true

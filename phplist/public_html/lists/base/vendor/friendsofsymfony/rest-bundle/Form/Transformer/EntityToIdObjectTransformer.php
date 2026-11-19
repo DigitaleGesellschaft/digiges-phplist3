@@ -11,7 +11,8 @@
 
 namespace FOS\RestBundle\Form\Transformer;
 
-use Doctrine\Common\Persistence\ObjectManager;
+use Doctrine\Common\Persistence\ObjectManager as LegacyObjectManager;
+use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 
@@ -20,15 +21,19 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
  *
  * @author Marc Juchli <mail@marcjuch.li>
  *
- * @internal since 2.8
+ * @internal
  */
 class EntityToIdObjectTransformer implements DataTransformerInterface
 {
     private $om;
     private $entityName;
 
-    public function __construct(ObjectManager $om, string $entityName)
+    public function __construct($om, string $entityName)
     {
+        if (!$om instanceof ObjectManager && !$om instanceof LegacyObjectManager) {
+            throw new \TypeError(sprintf('The first argument of %s() must be an instance of "%s" ("%s" given).', __METHOD__, ObjectManager::class, is_object($om) ? get_class($om) : gettype($om)));
+        }
+
         $this->entityName = $entityName;
         $this->om = $om;
     }
@@ -37,10 +42,8 @@ class EntityToIdObjectTransformer implements DataTransformerInterface
      * Do nothing.
      *
      * @param object|null $object
-     *
-     * @return string
      */
-    public function transform($object)
+    public function transform($object): string
     {
         if (null === $object) {
             return '';
@@ -55,13 +58,11 @@ class EntityToIdObjectTransformer implements DataTransformerInterface
      * @param array $idObject
      *
      * @throws TransformationFailedException if object is not found
-     *
-     * @return object|null
      */
-    public function reverseTransform($idObject)
+    public function reverseTransform($idObject): ?object
     {
         if (!is_array($idObject)) {
-            return;
+            return null;
         }
 
         $identifier = current(array_values($this->om->getClassMetadata($this->entityName)->getIdentifier()));

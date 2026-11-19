@@ -20,10 +20,8 @@ use Symfony\Component\Routing\RouterInterface;
  * allowed http methods.
  *
  * @author Boris Guéry <guery.b@gmail.com>
- *
- * @final since 2.8
  */
-class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, CacheWarmerInterface
+final class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, CacheWarmerInterface
 {
     private $router;
     private $cache;
@@ -37,10 +35,10 @@ class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, Cache
     /**
      * {@inheritdoc}
      */
-    public function getAllowedMethods()
+    public function getAllowedMethods(): array
     {
         if (!$this->cache->isFresh()) {
-            $this->warmUp(null);
+            $this->warmUp(\dirname($this->cache->getPath()));
         }
 
         return require $this->cache->getPath();
@@ -49,7 +47,7 @@ class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, Cache
     /**
      * {@inheritdoc}
      */
-    public function isOptional()
+    public function isOptional(): bool
     {
         return true;
     }
@@ -57,7 +55,7 @@ class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, Cache
     /**
      * {@inheritdoc}
      */
-    public function warmUp($cacheDir)
+    public function warmUp(string $cacheDir, ?string $buildDir = null): array
     {
         $processedRoutes = [];
 
@@ -92,5 +90,7 @@ class AllowedMethodsRouterLoader implements AllowedMethodsLoaderInterface, Cache
             sprintf('<?php return %s;', var_export($allowedMethods, true)),
             $routeCollection->getResources()
         );
+
+        return [];
     }
 }

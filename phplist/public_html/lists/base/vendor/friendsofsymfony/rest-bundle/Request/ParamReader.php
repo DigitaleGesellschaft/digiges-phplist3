@@ -20,14 +20,15 @@ use FOS\RestBundle\Controller\Annotations\ParamInterface;
  * @author Alexander <iam.asm89@gmail.com>
  * @author Lukas Kahwe Smith <smith@pooteeweet.org>
  * @author Boris Guéry  <guery.b@gmail.com>
- *
- * @final since 2.8
  */
-class ParamReader implements ParamReaderInterface
+final class ParamReader implements ParamReaderInterface
 {
+    /**
+     * @var Reader|null
+     */
     private $annotationReader;
 
-    public function __construct(Reader $annotationReader)
+    public function __construct(?Reader $annotationReader = null)
     {
         $this->annotationReader = $annotationReader;
     }
@@ -35,7 +36,7 @@ class ParamReader implements ParamReaderInterface
     /**
      * {@inheritdoc}
      */
-    public function read(\ReflectionClass $reflection, $method)
+    public function read(\ReflectionClass $reflection, string $method): array
     {
         if (!$reflection->hasMethod($method)) {
             throw new \InvalidArgumentException(sprintf('Class "%s" has no method "%s".', $reflection->getName(), $method));
@@ -50,9 +51,19 @@ class ParamReader implements ParamReaderInterface
     /**
      * {@inheritdoc}
      */
-    public function getParamsFromMethod(\ReflectionMethod $method)
+    public function getParamsFromMethod(\ReflectionMethod $method): array
     {
-        $annotations = $this->annotationReader->getMethodAnnotations($method);
+        $annotations = [];
+        if (\PHP_VERSION_ID >= 80000) {
+            $annotations = $this->getParamsFromAttributes($method);
+        }
+
+        if (null !== $this->annotationReader) {
+            $annotations = array_merge(
+                $annotations,
+                $this->annotationReader->getMethodAnnotations($method) ?? []
+            );
+        }
 
         return $this->getParamsFromAnnotationArray($annotations);
     }
@@ -60,9 +71,19 @@ class ParamReader implements ParamReaderInterface
     /**
      * {@inheritdoc}
      */
-    public function getParamsFromClass(\ReflectionClass $class)
+    public function getParamsFromClass(\ReflectionClass $class): array
     {
-        $annotations = $this->annotationReader->getClassAnnotations($class);
+        $annotations = [];
+        if (\PHP_VERSION_ID >= 80000) {
+            $annotations = $this->getParamsFromAttributes($class);
+        }
+
+        if (null !== $this->annotationReader) {
+            $annotations = array_merge(
+                $annotations,
+                $this->annotationReader->getClassAnnotations($class) ?? []
+            );
+        }
 
         return $this->getParamsFromAnnotationArray($annotations);
     }
@@ -77,6 +98,22 @@ class ParamReader implements ParamReaderInterface
             if ($annotation instanceof ParamInterface) {
                 $params[$annotation->getName()] = $annotation;
             }
+        }
+
+        return $params;
+    }
+
+    /**
+     * @param \ReflectionClass|\ReflectionMethod $reflection
+     *
+     * @return ParamInterface[]
+     */
+    private function getParamsFromAttributes($reflection): array
+    {
+        $params = [];
+        foreach ($reflection->getAttributes(ParamInterface::class, \ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+            $param = $attribute->newInstance();
+            $params[$param->getName()] = $param;
         }
 
         return $params;

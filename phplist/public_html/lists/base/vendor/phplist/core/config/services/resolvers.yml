@@ -1,0 +1,30 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  _instanceof:
+    PhpList\Core\Domain\Configuration\Service\Placeholder\PlaceholderValueResolverInterface:
+      tags: ['phplist.placeholder_resolver']
+    PhpList\Core\Domain\Configuration\Service\Placeholder\PatternValueResolverInterface:
+      tags: ['phplist.pattern_resolver']
+    PhpList\Core\Domain\Configuration\Service\Placeholder\SupportingPlaceholderResolverInterface:
+      tags: ['phplist.supporting_placeholder_resolver']
+
+  PhpList\Core\Domain\Subscription\Service\Resolver\AttributeValueResolver:
+    arguments:
+      $providers:
+        - '@PhpList\Core\Domain\Subscription\Service\Provider\CheckboxGroupValueProvider'
+        - '@PhpList\Core\Domain\Subscription\Service\Provider\SelectOrRadioValueProvider'
+        - '@PhpList\Core\Domain\Subscription\Service\Provider\ScalarValueProvider'
+
+  PhpList\Core\Domain\Common\ClientIpResolver:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Bounce\Service\BounceActionResolver:
+    arguments:
+      - !tagged_iterator { tag: 'phplist.bounce_action_handler' }
+
+  PhpList\Core\Domain\Configuration\Service\Placeholder\:
+    resource: '../../src/Domain/Configuration/Service/Placeholder/*'

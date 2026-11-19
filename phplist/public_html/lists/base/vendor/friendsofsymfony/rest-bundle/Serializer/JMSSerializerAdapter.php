@@ -23,10 +23,8 @@ use JMS\Serializer\SerializerInterface;
  * Adapter to plug the JMS serializer into the FOSRestBundle Serializer API.
  *
  * @author Christian Flothmann <christian.flothmann@xabbuh.de>
- *
- * @final since 2.8
  */
-class JMSSerializerAdapter implements Serializer
+final class JMSSerializerAdapter implements Serializer
 {
     /**
      * @internal
@@ -44,8 +42,8 @@ class JMSSerializerAdapter implements Serializer
 
     public function __construct(
         SerializerInterface $serializer,
-        SerializationContextFactoryInterface $serializationContextFactory = null,
-        DeserializationContextFactoryInterface $deserializationContextFactory = null
+        ?SerializationContextFactoryInterface $serializationContextFactory = null,
+        ?DeserializationContextFactoryInterface $deserializationContextFactory = null
     ) {
         $this->serializer = $serializer;
         $this->serializationContextFactory = $serializationContextFactory;
@@ -55,7 +53,7 @@ class JMSSerializerAdapter implements Serializer
     /**
      * {@inheritdoc}
      */
-    public function serialize($data, $format, Context $context)
+    public function serialize($data, string $format, Context $context): string
     {
         $context = $this->convertContext($context, self::SERIALIZATION);
 
@@ -65,7 +63,7 @@ class JMSSerializerAdapter implements Serializer
     /**
      * {@inheritdoc}
      */
-    public function deserialize($data, $type, $format, Context $context)
+    public function deserialize(string $data, string $type, string $format, Context $context)
     {
         $context = $this->convertContext($context, self::DESERIALIZATION);
 
@@ -82,12 +80,6 @@ class JMSSerializerAdapter implements Serializer
             $jmsContext = $this->deserializationContextFactory
                 ? $this->deserializationContextFactory->createDeserializationContext()
                 : DeserializationContext::create();
-            $maxDepth = $context->getMaxDepth(false);
-            if (null !== $maxDepth) {
-                for ($i = 0; $i < $maxDepth; ++$i) {
-                    $jmsContext->increaseDepth();
-                }
-            }
         }
 
         foreach ($context->getAttributes() as $key => $value) {
@@ -100,7 +92,7 @@ class JMSSerializerAdapter implements Serializer
         if (null !== $context->getGroups()) {
             $jmsContext->setGroups($context->getGroups());
         }
-        if (null !== $context->getMaxDepth(false) || true === $context->isMaxDepthEnabled()) {
+        if (true === $context->isMaxDepthEnabled()) {
             $jmsContext->enableMaxDepthChecks();
         }
         if (null !== $context->getSerializeNull()) {

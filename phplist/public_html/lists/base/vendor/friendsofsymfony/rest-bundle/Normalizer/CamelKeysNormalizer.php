@@ -18,7 +18,7 @@ use FOS\RestBundle\Normalizer\Exception\NormalizationException;
  *
  * @author Florian Voutzinos <florian@voutzinos.com>
  *
- * @internal since 2.8
+ * @internal
  */
 class CamelKeysNormalizer implements ArrayNormalizerInterface
 {
@@ -59,11 +59,9 @@ class CamelKeysNormalizer implements ArrayNormalizerInterface
     /**
      * Normalizes a string.
      *
-     * @param string $string
-     *
      * @return string
      */
-    protected function normalizeString($string)
+    protected function normalizeString(string $string)
     {
         if (false === strpos($string, '_')) {
             return $string;

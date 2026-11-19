@@ -26,10 +26,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @author Tyler Stroud <tyler@tylerstroud.com>
- *
- * @final since 2.8
  */
-class RequestBodyParamConverter implements ParamConverterInterface
+final class RequestBodyParamConverter implements ParamConverterInterface
 {
     private $serializer;
     private $context = [];
@@ -37,16 +35,13 @@ class RequestBodyParamConverter implements ParamConverterInterface
     private $validationErrorsArgument;
 
     /**
-     * @param string[]|null $groups  An array of groups to be used in the serialization context
-     * @param string|null   $version A version string to be used in the serialization context
-     *
-     * @throws \InvalidArgumentException
+     * @param string[]|null $groups
      */
     public function __construct(
         Serializer $serializer,
         ?array $groups = null,
         ?string $version = null,
-        ValidatorInterface $validator = null,
+        ?ValidatorInterface $validator = null,
         ?string $validationErrorsArgument = null
     ) {
         $this->serializer = $serializer;
@@ -70,7 +65,7 @@ class RequestBodyParamConverter implements ParamConverterInterface
     /**
      * {@inheritdoc}
      */
-    public function apply(Request $request, ParamConverter $configuration)
+    public function apply(Request $request, ParamConverter $configuration): bool
     {
         $options = (array) $configuration->getOptions();
 
@@ -81,7 +76,7 @@ class RequestBodyParamConverter implements ParamConverterInterface
         }
         $this->configureContext($context = new Context(), $arrayContext);
 
-        $format = $request->getContentType();
+        $format = method_exists(Request::class, 'getContentTypeFormat') ? $request->getContentTypeFormat() : $request->getContentType();
         if (null === $format) {
             return $this->throwException(new UnsupportedMediaTypeHttpException(), $configuration);
         }
@@ -120,21 +115,18 @@ class RequestBodyParamConverter implements ParamConverterInterface
     /**
      * {@inheritdoc}
      */
-    public function supports(ParamConverter $configuration)
+    public function supports(ParamConverter $configuration): bool
     {
         return null !== $configuration->getClass() && 'fos_rest.request_body' === $configuration->getConverter();
     }
 
-    protected function configureContext(Context $context, array $options)
+    private function configureContext(Context $context, array $options): void
     {
         foreach ($options as $key => $value) {
             if ('groups' === $key) {
                 $context->addGroups($options['groups']);
             } elseif ('version' === $key) {
                 $context->setVersion($options['version']);
-            } elseif ('maxDepth' === $key) {
-                @trigger_error('Context attribute "maxDepth" is deprecated since version 2.1 and will be removed in 3.0. Use "enable_max_depth" instead.', E_USER_DEPRECATED);
-                $context->setMaxDepth($options['maxDepth']);
             } elseif ('enableMaxDepth' === $key) {
                 $context->enableMaxDepth($options['enableMaxDepth']);
             } elseif ('serializeNull' === $key) {
@@ -145,7 +137,7 @@ class RequestBodyParamConverter implements ParamConverterInterface
         }
     }
 
-    private function throwException(\Exception $exception, ParamConverter $configuration)
+    private function throwException(\Exception $exception, ParamConverter $configuration): bool
     {
         if ($configuration->isOptional()) {
             return false;

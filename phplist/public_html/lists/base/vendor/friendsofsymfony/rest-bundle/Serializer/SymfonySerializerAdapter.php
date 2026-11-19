@@ -18,10 +18,8 @@ use Symfony\Component\Serializer\SerializerInterface;
  * Adapter to plug the Symfony serializer into the FOSRestBundle Serializer API.
  *
  * @author Christian Flothmann <christian.flothmann@xabbuh.de>
- *
- * @final since 2.8
  */
-class SymfonySerializerAdapter implements Serializer
+final class SymfonySerializerAdapter implements Serializer
 {
     private $serializer;
 
@@ -33,7 +31,7 @@ class SymfonySerializerAdapter implements Serializer
     /**
      * {@inheritdoc}
      */
-    public function serialize($data, $format, Context $context)
+    public function serialize($data, string $format, Context $context): string
     {
         $newContext = $this->convertContext($context);
 
@@ -43,7 +41,7 @@ class SymfonySerializerAdapter implements Serializer
     /**
      * {@inheritdoc}
      */
-    public function deserialize($data, $type, $format, Context $context)
+    public function deserialize(string $data, string $type, string $format, Context $context)
     {
         $newContext = $this->convertContext($context);
 
@@ -60,8 +58,12 @@ class SymfonySerializerAdapter implements Serializer
         if (null !== $context->getGroups()) {
             $newContext['groups'] = $context->getGroups();
         }
+
+        if (false === $context->hasAttribute(Serializer::FOS_BUNDLE_SERIALIZATION_CONTEXT)) {
+            $newContext[Serializer::FOS_BUNDLE_SERIALIZATION_CONTEXT] = true;
+        }
+
         $newContext['version'] = $context->getVersion();
-        $newContext['maxDepth'] = $context->getMaxDepth(false);
         $newContext['enable_max_depth'] = $context->isMaxDepthEnabled();
         $newContext['skip_null_values'] = !$context->getSerializeNull();
 

@@ -15,8 +15,10 @@ namespace FOS\RestBundle\Controller\Annotations;
  * OPTIONS Route annotation class.
  *
  * @Annotation
+ * @NamedArgumentConstructor
  * @Target("METHOD")
  */
+#[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_METHOD)]
 class Options extends Route
 {
     public function getMethod()

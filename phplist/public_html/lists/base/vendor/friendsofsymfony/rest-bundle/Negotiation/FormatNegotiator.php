@@ -13,15 +13,16 @@ namespace FOS\RestBundle\Negotiation;
 
 use FOS\RestBundle\Util\StopFormatListenerException;
 use Negotiation\Accept;
+use Negotiation\AcceptHeader;
 use Negotiation\Negotiator as BaseNegotiator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * @internal
+ * @author Guilhem Niot <guilhem@gniot.fr>
  */
-class BaseFormatNegotiator extends BaseNegotiator
+final class FormatNegotiator extends BaseNegotiator
 {
     private $map = [];
     private $requestStack;
@@ -33,15 +34,12 @@ class BaseFormatNegotiator extends BaseNegotiator
         $this->mimeTypes = $mimeTypes;
     }
 
-    public function add(RequestMatcherInterface $requestMatcher, array $options = [])
+    public function add(RequestMatcherInterface $requestMatcher, array $options = []): void
     {
         $this->map[] = [$requestMatcher, $options];
     }
 
-    /**
-     * @internal
-     */
-    protected function doGetBest($header, array $priorities = [])
+    public function getBest($header, array $priorities = [], $strict = false): ?AcceptHeader
     {
         $request = $this->getRequest();
         $header = $header ?: $request->headers->get('Accept');
@@ -93,13 +91,15 @@ class BaseFormatNegotiator extends BaseNegotiator
             if (isset($options['fallback_format'])) {
                 // if false === fallback_format then we fail here instead of considering more rules
                 if (false === $options['fallback_format']) {
-                    return;
+                    return null;
                 }
 
                 // stop looking at rules since we have a fallback defined
                 return new Accept($request->getMimeType($options['fallback_format']));
             }
         }
+
+        return null;
     }
 
     private function sanitize(array $values): array
@@ -126,13 +126,7 @@ class BaseFormatNegotiator extends BaseNegotiator
                 continue;
             }
 
-            if (method_exists(Request::class, 'getMimeTypes')) {
-                $mimeTypes = array_merge($mimeTypes, Request::getMimeTypes($priority));
-            } elseif (null !== $request->getMimeType($priority)) {
-                $class = new \ReflectionClass(Request::class);
-                $properties = $class->getStaticProperties();
-                $mimeTypes = array_merge($mimeTypes, $properties['formats'][$priority]);
-            }
+            $mimeTypes = array_merge($mimeTypes, Request::getMimeTypes($priority));
 
             if (isset($this->mimeTypes[$priority])) {
                 foreach ($this->mimeTypes[$priority] as $mimeType) {
@@ -152,33 +146,5 @@ class BaseFormatNegotiator extends BaseNegotiator
         }
 
         return $request;
-    }
-}
-
-if (method_exists(BaseNegotiator::class, 'getOrderedElements')) {
-    /**
-     * @author Guilhem Niot <guilhem@gniot.fr>
-     *
-     * @final since 2.8
-     */
-    class FormatNegotiator extends BaseFormatNegotiator
-    {
-        public function getBest($header, array $priorities = [], $strict = false)
-        {
-            return $this->doGetBest($header, $priorities);
-        }
-    }
-} else {
-    /**
-     * @author Guilhem Niot <guilhem@gniot.fr>
-     *
-     * @final since 2.8
-     */
-    class FormatNegotiator extends BaseFormatNegotiator
-    {
-        public function getBest($header, array $priorities = [])
-        {
-            return $this->doGetBest($header, $priorities);
-        }
     }
 }

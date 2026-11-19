@@ -15,6 +15,7 @@ use FOS\RestBundle\Decoder\DecoderProviderInterface;
 use FOS\RestBundle\FOSRestBundle;
 use FOS\RestBundle\Normalizer\ArrayNormalizerInterface;
 use FOS\RestBundle\Normalizer\Exception\NormalizationException;
+use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -39,7 +40,7 @@ class BodyListener
     public function __construct(
         DecoderProviderInterface $decoderProvider,
         bool $throwExceptionOnUnsupportedContentType = false,
-        ArrayNormalizerInterface $arrayNormalizer = null,
+        ?ArrayNormalizerInterface $arrayNormalizer = null,
         bool $normalizeForms = false
     ) {
         $this->decoderProvider = $decoderProvider;
@@ -48,15 +49,12 @@ class BodyListener
         $this->normalizeForms = $normalizeForms;
     }
 
-    public function setDefaultFormat(?string $defaultFormat)
+    public function setDefaultFormat(?string $defaultFormat): void
     {
         $this->defaultFormat = $defaultFormat;
     }
 
-    /**
-     * @param RequestEvent $event
-     */
-    public function onKernelRequest($event)
+    public function onKernelRequest(RequestEvent $event): void
     {
         $request = $event->getRequest();
 
@@ -91,7 +89,12 @@ class BodyListener
                 $decoder = $this->decoderProvider->getDecoder($format);
                 $data = $decoder->decode($content);
                 if (is_array($data)) {
-                    $request->request = new ParameterBag($data);
+                    if (class_exists(InputBag::class)) {
+                        $request->request = new InputBag($data);
+                    } else {
+                        $request->request = new ParameterBag($data);
+                    }
+
                     $normalizeRequest = true;
                 } else {
                     throw new BadRequestHttpException('Invalid '.$format.' message received');
@@ -108,21 +111,20 @@ class BodyListener
                 throw new BadRequestHttpException($e->getMessage());
             }
 
-            $request->request = new ParameterBag($data);
+            if (class_exists(InputBag::class)) {
+                $request->request = new InputBag($data);
+            } else {
+                $request->request = new ParameterBag($data);
+            }
         }
     }
 
-    private function isNotAnEmptyDeleteRequestWithNoSetContentType(string $method, $content, $contentType): bool
+    private function isNotAnEmptyDeleteRequestWithNoSetContentType(string $method, $content, ?string $contentType): bool
     {
         return false === ('DELETE' === $method && empty($content) && empty($contentType));
     }
 
-    /**
-     * Check if we should try to decode the body.
-     *
-     * @return bool
-     */
-    protected function isDecodeable(Request $request)
+    private function isDecodeable(Request $request): bool
     {
         if (!in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'])) {
             return false;
@@ -133,7 +135,7 @@ class BodyListener
 
     private function isFormRequest(Request $request): bool
     {
-        $contentTypeParts = explode(';', $request->headers->get('Content-Type'));
+        $contentTypeParts = explode(';', $request->headers->get('Content-Type', ''));
 
         if (isset($contentTypeParts[0])) {
             return in_array($contentTypeParts[0], ['multipart/form-data', 'application/x-www-form-urlencoded']);

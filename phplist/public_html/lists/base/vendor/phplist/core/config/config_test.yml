@@ -4,6 +4,20 @@ imports:
 framework:
     test: ~
     session:
-        storage_id: session.storage.mock_file
+        cookie_domain: session.storage.mock_file
+        handler_id: null
     profiler:
         collect: false
+
+doctrine:
+    dbal:
+#        driver: 'pdo_sqlite'
+#        memory: true
+        driver: 'pdo_mysql'
+        host: '%database_host%'
+        port: '%database_port%'
+        dbname: 'phplist'
+        user: '%database_user%'
+        password: '%database_password%'
+        charset: UTF8
+

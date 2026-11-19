@@ -31,11 +31,6 @@ use Symfony\Component\Serializer\Encoder\XmlEncoder;
  */
 final class Configuration implements ConfigurationInterface
 {
-    /**
-     * Default debug mode value.
-     *
-     * @var bool
-     */
     private $debug;
 
     public function __construct(bool $debug)
@@ -47,37 +42,11 @@ final class Configuration implements ConfigurationInterface
     {
         $treeBuilder = new TreeBuilder('fos_rest');
 
-        if (method_exists($treeBuilder, 'getRootNode')) {
-            $rootNode = $treeBuilder->getRootNode();
-        } else {
-            $rootNode = $treeBuilder->root('fos_rest');
-        }
+        $rootNode = $treeBuilder->getRootNode();
 
         $rootNode
             ->children()
                 ->scalarNode('disable_csrf_role')->defaultNull()->end()
-                ->arrayNode('access_denied_listener')
-                    ->canBeEnabled()
-                    ->setDeprecated('The "%path%.%node%" option is deprecated since FOSRestBundle 2.8.')
-                    ->beforeNormalization()
-                        ->ifArray()->then(function ($v) {
-                            if (!empty($v) && empty($v['formats'])) {
-                                unset($v['enabled']);
-                                $v = ['enabled' => true, 'formats' => $v];
-                            }
-
-                            return $v;
-                        })
-                    ->end()
-                    ->fixXmlConfig('format', 'formats')
-                    ->children()
-                        ->scalarNode('service')->defaultNull()->end()
-                        ->arrayNode('formats')
-                            ->useAttributeAsKey('name')
-                            ->prototype('boolean')->end()
-                        ->end()
-                    ->end()
-                ->end()
                 ->scalarNode('unauthorized_challenge')->defaultNull()->end()
                 ->arrayNode('param_fetcher_listener')
                     ->beforeNormalization()
@@ -99,35 +68,11 @@ final class Configuration implements ConfigurationInterface
                         ->scalarNode('service')->defaultNull()->end()
                     ->end()
                 ->end()
-                ->arrayNode('routing_loader')
-                    ->addDefaultsIfNotSet()
-                    ->beforeNormalization()
-                        ->ifTrue(function ($v) { return isset($v['enabled']) && false !== $v['enabled']; })
-                        ->then(function ($v) {
-                            @trigger_error('Enabling the route generation feature is deprecated since FOSRestBundle 2.8.', E_USER_DEPRECATED);
-
-                            return $v;
-                        })
-                    ->end()
-                    ->beforeNormalization()
-                        ->ifTrue(function ($v) { return is_bool($v); })
-                        ->then(function ($v) {
-                            return [
-                                'enabled' => $v,
-                            ];
-                        })
-                    ->end()
-                    ->children()
-                        ->booleanNode('enabled')
-                            ->defaultValue(function () {
-                                @trigger_error('Enabling the route generation feature is deprecated since FOSRestBundle 2.8.', E_USER_DEPRECATED);
-
-                                return true;
-                            })
-                        ->end()
-                        ->scalarNode('default_format')->defaultNull()->end()
-                        ->scalarNode('prefix_methods')->defaultTrue()->end()
-                        ->scalarNode('include_format')->defaultTrue()->end()
+                ->booleanNode('routing_loader')
+                    ->defaultValue(false)
+                    ->validate()
+                        ->ifTrue()
+                        ->thenInvalid('only "false" is supported')
                     ->end()
                 ->end()
                 ->arrayNode('body_converter')
@@ -152,17 +97,8 @@ final class Configuration implements ConfigurationInterface
                 ->arrayNode('service')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        ->scalarNode('router')->defaultValue('router')->setDeprecated('The "%path%.%node%" configuration key has been deprecated in FOSRestBundle 2.8.')->end()
-                        ->scalarNode('templating')
-                            ->defaultValue('templating')
-                            ->setDeprecated('The "%path%.%node%" option is deprecated since FOSRestBundle 2.8.')
-                        ->end()
                         ->scalarNode('serializer')->defaultNull()->end()
                         ->scalarNode('view_handler')->defaultValue('fos_rest.view_handler.default')->end()
-                        ->scalarNode('inflector')
-                            ->defaultValue('fos_rest.inflector.doctrine')
-                            ->setDeprecated('The "%path%.%node%" option is deprecated since FOSRestBundle 2.8.')
-                        ->end()
                         ->scalarNode('validator')->defaultValue('validator')->end()
                     ->end()
                 ->end()
@@ -213,27 +149,15 @@ final class Configuration implements ConfigurationInterface
         return $treeBuilder;
     }
 
-    private function addViewSection(ArrayNodeDefinition $rootNode)
+    private function addViewSection(ArrayNodeDefinition $rootNode): void
     {
         $rootNode
             ->children()
                 ->arrayNode('view')
                     ->fixXmlConfig('format', 'formats')
                     ->fixXmlConfig('mime_type', 'mime_types')
-                    ->fixXmlConfig('templating_format', 'templating_formats')
-                    ->fixXmlConfig('force_redirect', 'force_redirects')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        ->scalarNode('default_engine')
-                            ->setDeprecated('The "%path%.%node%" option has been deprecated in FOSRestBundle 2.8.')
-                            ->defaultValue('twig')
-                        ->end()
-                        ->arrayNode('force_redirects')
-                            ->setDeprecated('The "%path%.%node%" option has been deprecated in FOSRestBundle 2.8.')
-                            ->useAttributeAsKey('name')
-                            ->defaultValue(['html' => true])
-                            ->prototype('boolean')->end()
-                        ->end()
                         ->arrayNode('mime_types')
                             ->canBeEnabled()
                             ->beforeNormalization()
@@ -266,12 +190,6 @@ final class Configuration implements ConfigurationInterface
                             ->defaultValue(['json' => true, 'xml' => true])
                             ->prototype('boolean')->end()
                         ->end()
-                        ->arrayNode('templating_formats')
-                            ->setDeprecated('The "%path%.%node%" configuration key has been deprecated in FOSRestBundle 2.8.')
-                            ->useAttributeAsKey('name')
-                            ->defaultValue(['html' => true])
-                            ->prototype('boolean')->end()
-                        ->end()
                         ->arrayNode('view_response_listener')
                             ->beforeNormalization()
                                 ->ifString()
@@ -300,7 +218,7 @@ final class Configuration implements ConfigurationInterface
             ->end();
     }
 
-    private function addBodyListenerSection(ArrayNodeDefinition $rootNode)
+    private function addBodyListenerSection(ArrayNodeDefinition $rootNode): void
     {
         $decodersDefaultValue = ['json' => 'fos_rest.decoder.json'];
         if (class_exists(XmlEncoder::class)) {
@@ -312,17 +230,8 @@ final class Configuration implements ConfigurationInterface
                     ->fixXmlConfig('decoder', 'decoders')
                     ->addDefaultsIfNotSet()
                     ->canBeUnset()
-                    ->treatFalseLike(['enabled' => false])
-                    ->treatTrueLike(['enabled' => true])
-                    ->treatNullLike(['enabled' => true])
+                    ->canBeEnabled()
                     ->children()
-                        ->booleanNode('enabled')
-                            ->defaultValue(function () {
-                                @trigger_error('The body_listener config has been enabled by default and will be disabled by default in FOSRestBundle 3.0. Please enable or disable it explicitly.', E_USER_DEPRECATED);
-
-                                return true;
-                            })
-                        ->end()
                         ->scalarNode('service')->defaultNull()->end()
                         ->scalarNode('default_format')->defaultNull()->end()
                         ->booleanNode('throw_exception_on_unsupported_content_type')
@@ -350,7 +259,7 @@ final class Configuration implements ConfigurationInterface
             ->end();
     }
 
-    private function addFormatListenerSection(ArrayNodeDefinition $rootNode)
+    private function addFormatListenerSection(ArrayNodeDefinition $rootNode): void
     {
         $rootNode
             ->children()
@@ -404,7 +313,7 @@ final class Configuration implements ConfigurationInterface
             ->end();
     }
 
-    private function addVersioningSection(ArrayNodeDefinition $rootNode)
+    private function addVersioningSection(ArrayNodeDefinition $rootNode): void
     {
         $rootNode
         ->children()
@@ -454,7 +363,7 @@ final class Configuration implements ConfigurationInterface
         ->end();
     }
 
-    private function addExceptionSection(ArrayNodeDefinition $rootNode)
+    private function addExceptionSection(ArrayNodeDefinition $rootNode): void
     {
         $rootNode
             ->children()
@@ -486,22 +395,22 @@ final class Configuration implements ConfigurationInterface
                             ->info('Enables an event listener that maps exception codes to response status codes based on the map configured with the "fos_rest.exception.codes" option.')
                         ->end()
                         ->booleanNode('exception_listener')
-                            ->defaultTrue()
-                        ->end()
-                        ->scalarNode('exception_controller')
-                            ->defaultNull()
-                            ->setDeprecated('The "%path%.%node%" option is deprecated since FOSRestBundle 2.8.')
+                            ->defaultValue(false)
+                            ->validate()
+                                ->ifTrue()
+                                ->thenInvalid('only "false" is supported')
+                            ->end()
                         ->end()
                         ->booleanNode('serialize_exceptions')
-                            ->defaultTrue()
+                            ->defaultValue(false)
+                            ->validate()
+                                ->ifTrue()
+                                ->thenInvalid('only "false" is supported')
+                            ->end()
                         ->end()
                         ->enumNode('flatten_exception_format')
                             ->defaultValue('legacy')
                             ->values(['legacy', 'rfc7807'])
-                        ->end()
-                        ->scalarNode('service')
-                            ->defaultNull()
-                            ->setDeprecated('The "%path%.%node%" option is deprecated since FOSRestBundle 2.8.')
                         ->end()
                         ->booleanNode('serializer_error_renderer')->defaultValue(false)->end()
                         ->arrayNode('codes')
@@ -559,7 +468,7 @@ final class Configuration implements ConfigurationInterface
             ->end();
     }
 
-    private function testExceptionExists(string $throwable)
+    private function testExceptionExists(string $throwable): void
     {
         if (!is_a($throwable, \Throwable::class, true)) {
             throw new InvalidConfigurationException(sprintf('FOSRestBundle exception mapper: Could not load class "%s" or the class does not extend from "%s". Most probably this is a configuration problem.', $throwable, \Throwable::class));
