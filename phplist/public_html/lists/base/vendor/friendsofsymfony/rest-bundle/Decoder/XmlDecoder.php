@@ -20,10 +20,8 @@ use Symfony\Component\Serializer\Exception\UnexpectedValueException;
  * @author Jordi Boggiano <j.boggiano@seld.be>
  * @author John Wards <jwards@whiteoctober.co.uk>
  * @author Fabian Vogler <fabian@equivalence.ch>
- *
- * @final since 2.8
  */
-class XmlDecoder implements DecoderInterface
+final class XmlDecoder implements DecoderInterface
 {
     private $encoder;
 
@@ -35,7 +33,7 @@ class XmlDecoder implements DecoderInterface
     /**
      * {@inheritdoc}
      */
-    public function decode($data)
+    public function decode(string $data)
     {
         try {
             return $this->encoder->decode($data, 'xml');

@@ -1,6 +1,8 @@
 <?php
 
-class JsonpCallbackValidatorTest extends \PHPUnit_Framework_TestCase
+use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+
+class JsonpCallbackValidatorTest extends PHPUnitTestCase
 {
     const IS_VALID   = true;
 
@@ -67,6 +69,8 @@ class JsonpCallbackValidatorTest extends \PHPUnit_Framework_TestCase
             array("array_of_functions['k'ey'']",  self::IS_INVALID),
             array("array_of_functions[''']",      self::IS_INVALID),
             array("array_of_functions['\'']",     self::IS_VALID),
+            array([],                             self::IS_INVALID),
+            array(new \stdClass(),                self::IS_INVALID),
         );
     }
 

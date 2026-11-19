@@ -14,7 +14,6 @@ namespace FOS\RestBundle\EventListener;
 use FOS\RestBundle\FOSRestBundle;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * This listener handles registering custom mime types.
@@ -36,10 +35,7 @@ class MimeTypeListener
         $this->mimeTypes = $mimeTypes;
     }
 
-    /**
-     * @param RequestEvent $event The event
-     */
-    public function onKernelRequest($event)
+    public function onKernelRequest(RequestEvent $event): void
     {
         $request = $event->getRequest();
 
@@ -47,17 +43,9 @@ class MimeTypeListener
             return;
         }
 
-        if (HttpKernelInterface::MASTER_REQUEST === $event->getRequestType()) {
+        if ($event->isMainRequest()) {
             foreach ($this->mimeTypes as $format => $mimeTypes) {
-                if (method_exists(Request::class, 'getMimeTypes')) {
-                    $mimeTypes = array_merge($mimeTypes, Request::getMimeTypes($format));
-                } elseif (null !== $request->getMimeType($format)) {
-                    $class = new \ReflectionClass(Request::class);
-                    $properties = $class->getStaticProperties();
-                    if (isset($properties['formats'][$format])) {
-                        $mimeTypes = array_merge($mimeTypes, $properties['formats'][$format]);
-                    }
-                }
+                $mimeTypes = array_merge($mimeTypes, Request::getMimeTypes($format));
 
                 $request->setFormat($format, $mimeTypes);
             }

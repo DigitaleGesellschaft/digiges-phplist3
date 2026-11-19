@@ -17,10 +17,8 @@ use Psr\Container\ContainerInterface;
  * Provides encoders through the Symfony DIC.
  *
  * @author Igor Wiedler <igor@wiedler.ch>
- *
- * @final since 2.8
  */
-class ContainerDecoderProvider implements DecoderProviderInterface
+final class ContainerDecoderProvider implements DecoderProviderInterface
 {
     private $container;
     private $decoders;
@@ -37,7 +35,7 @@ class ContainerDecoderProvider implements DecoderProviderInterface
     /**
      * {@inheritdoc}
      */
-    public function supports($format)
+    public function supports(string $format): bool
     {
         return isset($this->decoders[$format]);
     }
@@ -45,7 +43,7 @@ class ContainerDecoderProvider implements DecoderProviderInterface
     /**
      * {@inheritdoc}
      */
-    public function getDecoder($format)
+    public function getDecoder(string $format): DecoderInterface
     {
         if (!$this->supports($format)) {
             throw new \InvalidArgumentException(sprintf("Format '%s' is not supported by ContainerDecoderProvider.", $format));

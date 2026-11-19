@@ -15,10 +15,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @author Ener-Getick <egetick@gmail.com>
- *
- * @final since 2.8
  */
-class ChainVersionResolver implements VersionResolverInterface
+final class ChainVersionResolver implements VersionResolverInterface
 {
     private $resolvers = [];
 
@@ -35,16 +33,12 @@ class ChainVersionResolver implements VersionResolverInterface
     /**
      * {@inheritdoc}
      */
-    public function resolve(Request $request)
+    public function resolve(Request $request): ?string
     {
         foreach ($this->resolvers as $resolver) {
             $version = $resolver->resolve($request);
 
-            if (null !== $version && !is_string($version)) {
-                @trigger_error(sprintf('Not returning a string or null from %s::resolve() when implementing the %s is deprecated since FOSRestBundle 2.8.', get_class($resolver), VersionResolverInterface::class), E_USER_DEPRECATED);
-            }
-
-            if (null !== $version && false !== $version) {
+            if (null !== $version) {
                 return $version;
             }
         }
@@ -52,7 +46,7 @@ class ChainVersionResolver implements VersionResolverInterface
         return null;
     }
 
-    public function addResolver(VersionResolverInterface $resolver)
+    public function addResolver(VersionResolverInterface $resolver): void
     {
         $this->resolvers[] = $resolver;
     }

@@ -19,14 +19,14 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
  *
  * @author Guilhem N. <guilhem.niot@gmail.com>
  *
- * @internal since 2.8
+ * @internal
  */
 class FormErrorNormalizer implements NormalizerInterface
 {
     /**
      * {@inheritdoc}
      */
-    public function normalize($object, $format = null, array $context = [])
+    public function normalize($object, $format = null, array $context = []): array
     {
         return [
             'code' => isset($context['status_code']) ? $context['status_code'] : null,
@@ -38,7 +38,7 @@ class FormErrorNormalizer implements NormalizerInterface
     /**
      * {@inheritdoc}
      */
-    public function supportsNormalization($data, $format = null)
+    public function supportsNormalization($data, $format = null, array $context = []): bool
     {
         return $data instanceof FormInterface && $data->isSubmitted() && !$data->isValid();
     }
@@ -70,5 +70,12 @@ class FormErrorNormalizer implements NormalizerInterface
         }
 
         return $form;
+    }
+
+    public function getSupportedTypes(?string $format): array
+    {
+        return [
+            FormInterface::class => false,
+        ];
     }
 }

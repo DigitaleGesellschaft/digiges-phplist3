@@ -1,0 +1,20 @@
+# Docker build context exclusions
+.git
+.gitignore
+.github
+.idea
+.vscode
+node_modules
+npm-debug.log
+composer.phar
+var/cache
+var/logs
+var/log
+var/sessions
+.env
+Dockerfile*
+docker-compose*.yml
+**/.DS_Store
+**/Thumbs.db
+vendor/
+public/build

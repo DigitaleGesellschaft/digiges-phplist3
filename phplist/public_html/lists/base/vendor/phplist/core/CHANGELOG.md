@@ -6,14 +6,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## x.y.z (next release)
 
 ### Added
+- Graylog integration for centralized logging (#TBD)
+- `symfony/dotenv` support: configuration values are now read from a `.env` file (generated from `.env.dist` on install/update), in addition to real environment variables (#TBD)
 
 ### Changed
+- `config/parameters.yml.dist` no longer contains inline `env(VAR): default` fallbacks; defaults now live in `.env.dist` (#TBD)
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+- Security update for symfony/symfony (#314)
 - Security update for symfony/symfony and symfony/dependency-injection (#309)
 
 ## 4.0.0-alpha2

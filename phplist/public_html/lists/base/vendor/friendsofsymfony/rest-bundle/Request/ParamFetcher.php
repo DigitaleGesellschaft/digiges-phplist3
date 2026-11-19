@@ -32,10 +32,8 @@ use Symfony\Component\Validator\ConstraintViolation;
  * @author Lukas Kahwe Smith <smith@pooteeweet.org>
  * @author Jordi Boggiano <j.boggiano@seld.be>
  * @author Boris Guéry <guery.b@gmail.com>
- *
- * @final since 2.8
  */
-class ParamFetcher implements ParamFetcherInterface
+final class ParamFetcher implements ParamFetcherInterface
 {
     use ResolverTrait;
 
@@ -44,12 +42,8 @@ class ParamFetcher implements ParamFetcherInterface
     private $requestStack;
     private $validator;
 
-    public function __construct(ContainerInterface $container, ParamReaderInterface $paramReader, RequestStack $requestStack, ValidatorInterface $validator = null)
+    public function __construct(ContainerInterface $container, ParamReaderInterface $paramReader, RequestStack $requestStack, ValidatorInterface $validator)
     {
-        if (null === $validator) {
-            @trigger_error(sprintf('Using no validator is deprecated since FOSRestBundle 2.6. The `$validator` constructor argument of the `%s` will become mandatory in 3.0.', __CLASS__), E_USER_DEPRECATED);
-        }
-
         $this->container = $container;
         $this->requestStack = $requestStack;
         $this->validator = $validator;
@@ -60,7 +54,7 @@ class ParamFetcher implements ParamFetcherInterface
     /**
      * {@inheritdoc}
      */
-    public function setController($controller)
+    public function setController(callable $controller): void
     {
         $this->parameterBag->setController($this->getRequest(), $controller);
     }
@@ -70,7 +64,7 @@ class ParamFetcher implements ParamFetcherInterface
      *
      * Note that adding a param that has the same name as an existing param will override that param.
      */
-    public function addParam(ParamInterface $param)
+    public function addParam(ParamInterface $param): void
     {
         $this->parameterBag->addParam($this->getRequest(), $param);
     }
@@ -78,7 +72,7 @@ class ParamFetcher implements ParamFetcherInterface
     /**
      * @return ParamInterface[]
      */
-    public function getParams()
+    public function getParams(): array
     {
         return $this->parameterBag->getParams($this->getRequest());
     }
@@ -86,7 +80,7 @@ class ParamFetcher implements ParamFetcherInterface
     /**
      * {@inheritdoc}
      */
-    public function get($name, $strict = null)
+    public function get(string $name, ?bool $strict = null)
     {
         $params = $this->getParams();
 
@@ -105,18 +99,11 @@ class ParamFetcher implements ParamFetcherInterface
         return $this->cleanParamWithRequirements($param, $paramValue, $strict, $default);
     }
 
-    /**
-     * @internal
-     */
-    protected function cleanParamWithRequirements(ParamInterface $param, $paramValue, bool $strict, $default)
+    private function cleanParamWithRequirements(ParamInterface $param, $paramValue, bool $strict, $default)
     {
         $this->checkNotIncompatibleParams($param);
         if (null !== $default && $default === $paramValue) {
             return $paramValue;
-        }
-
-        if (null === $this->validator) {
-            throw new \RuntimeException('The ParamFetcher requirements feature requires the symfony/validator component.');
         }
 
         $constraints = $param->getConstraints();
@@ -155,7 +142,7 @@ class ParamFetcher implements ParamFetcherInterface
     /**
      * {@inheritdoc}
      */
-    public function all($strict = null)
+    public function all(?bool $strict = null): array
     {
         $configuredParams = $this->getParams();
 
@@ -167,10 +154,7 @@ class ParamFetcher implements ParamFetcherInterface
         return $params;
     }
 
-    /**
-     * @internal
-     */
-    protected function checkNotIncompatibleParams(ParamInterface $param)
+    private function checkNotIncompatibleParams(ParamInterface $param): void
     {
         if (null === $param->getValue($this->getRequest(), null)) {
             return;
@@ -198,7 +182,7 @@ class ParamFetcher implements ParamFetcherInterface
     /**
      * @param Constraint[] $constraints
      */
-    private function resolveConstraints(array $constraints)
+    private function resolveConstraints(array $constraints): void
     {
         foreach ($constraints as $constraint) {
             if ($constraint instanceof ResolvableConstraintInterface) {

@@ -1,0 +1,72 @@
+services:
+  PhpList\RestBundle\Common\Validator\RequestValidator:
+    arguments:
+      $serializer: '@phplist.request_serializer'
+      $validator: '@validator'
+
+  PhpList\RestBundle\Identity\Validator\Constraint\UniqueEmailValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Subscription\Validator\Constraint\UniqueEmailValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Subscription\Validator\Constraint\EmailExistsValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Messaging\Validator\Constraint\TemplateExistsValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Messaging\Validator\Constraint\ContainsPlaceholderValidator:
+    tags: ['validator.constraint_validator']
+
+  PhpList\RestBundle\Messaging\Validator\Constraint\UniqueTemplateTitleValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Identity\Validator\Constraint\UniqueLoginNameValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Configuration\Validator\Constraint\UniqueConfigKeyValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Subscription\Validator\Constraint\ListExistsValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Subscription\Validator\Constraint\ListExistsPublicValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Subscription\Validator\Constraint\ValidPublicSubscriptionValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\Core\Domain\Identity\Validator\AttributeTypeValidator:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\RestBundle\Messaging\Validator\Constraint\MaxForwardCountValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]
+
+  PhpList\RestBundle\Messaging\Validator\Constraint\MaxPersonalNoteSizeValidator:
+    autowire: true
+    autoconfigure: true
+    tags: [ 'validator.constraint_validator' ]

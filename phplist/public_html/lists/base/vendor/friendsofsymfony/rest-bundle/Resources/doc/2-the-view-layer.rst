@@ -36,10 +36,7 @@ which adds several convenience methods:
         public function getUsersAction()
         {
             $data = ...; // get data, in this case list of users.
-            $view = $this->view($data, 200)
-                ->setTemplate("MyBundle:Users:getUsers.html.twig")
-                ->setTemplateVar('users')
-            ;
+            $view = $this->view($data, 200);
 
             return $this->handleView($view);
         }
@@ -61,72 +58,6 @@ There is also a trait called ``ControllerTrait`` for anyone that prefers to not
 inject the container into their controller. This requires using setter injection
 to set a ``ViewHandlerInterface`` instance via the ``setViewHandler`` method.
 
-
-.. versionadded:: 1.6
-  The ``setTemplateData`` method was added in 1.6.
-
-If you need to pass more data in template, not for serialization, you can use ``setTemplateData`` method:
-
-.. code-block:: php
-
-    <?php
-
-    namespace AppBundle\Controller;
-
-    use FOS\RestBundle\Controller\FOSRestController;
-
-    class UsersController extends FOSRestController
-    {
-        public function getCategoryAction($categorySlug)
-        {
-            $category = $this->get('category_manager')->getBySlug($categorySlug);
-            $products = ...; // get data, in this case list of products.
-
-            $templateData = array('category' => $category);
-
-            $view = $this->view($products, 200)
-                ->setTemplate("MyBundle:Category:show.html.twig")
-                ->setTemplateVar('products')
-                ->setTemplateData($templateData)
-            ;
-
-            return $this->handleView($view);
-        }
-    }
-
-or it is possible to use lazy-loading:
-
-.. code-block:: php
-
-    <?php
-
-    namespace AppBundle\Controller;
-
-    use FOS\RestBundle\Controller\FOSRestController;
-
-    class UsersController extends FOSRestController
-    {
-        public function getProductsAction($categorySlug)
-        {
-            $products = ...; // get data, in this case list of products.
-            $categoryManager = $this->get('category_manager');
-
-            $view = $this->view($products, 200)
-                ->setTemplate("MyBundle:Category:show.html.twig")
-                ->setTemplateVar('products')
-                ->setTemplateData(function (ViewHandlerInterface $viewHandler, ViewInterface $view) use ($categoryManager, $categorySlug) {
-                    $category = $categoryManager->getBySlug($categorySlug);
-
-                    return array(
-                        'category' => $category,
-                    );
-                })
-            ;
-
-            return $this->handleView($view);
-        }
-    }
-
 To simplify this even more: If you rely on the ``ViewResponseListener`` in
 combination with SensioFrameworkExtraBundle you can even omit the calls to
 ``$this->handleView($view)`` and directly return the view objects. See chapter
@@ -144,16 +75,11 @@ There are several more methods on the ``View`` class, here is a list of all
 the important ones for configuring the view:
 
 * ``setData($data)`` - Set the object graph or list of objects to serialize.
-* ``setTemplateData($data)`` - Set the template data array or anonymous function. Closures should return an array.
 * ``setHeader($name, $value)`` - Set a header to put on the HTTP response.
 * ``setHeaders(array $headers)`` - Set multiple headers to put on the HTTP response.
 * ``setStatusCode($code)`` - Set the HTTP status code.
 * ``getContext()`` - The serialization context in use.
-* ``setTemplate($template)`` - Name of the template to use in case of HTML rendering.
-* ``setTemplateVar($templateVar)`` - Name of the variable the data is in, when passed
-  to HTML template. Defaults to ``'data'``.
-* ``setEngine($engine)`` - Name of the engine to render HTML template. Can be
-  autodetected.
+* ``setContext($context)`` - Set the serialization context.
 * ``setFormat($format)`` - The format the response is supposed to be rendered in.
   Can be autodetected using HTTP semantics.
 * ``setLocation($location)`` - The location to redirect to with a response.
@@ -176,10 +102,6 @@ Then:
 
 - If the form is bound and no status code is set explicitly, an invalid form
   leads to a "validation failed" response.
-- In a rendered template, the form is passed as ``'form'`` and ``createView()``
-  is called automatically.
-- ``$form->getData()`` is passed into the view template as ``'data'`` if the
-  form is the only view data.
 - An invalid form will be wrapped in an exception.
 
 A response example of an invalid form:
@@ -210,14 +132,12 @@ You can look at `FOSRestBundle normalizers`_ for examples.
 Data Transformation
 -------------------
 
-As we have seen in the section before, the FOSRestBundle relies on the form
-component (https://symfony.com/doc/current/components/form/introduction.html) to
-handle submission of view data. In fact, the form builder
-(https://symfony.com/doc/current/book/forms.html#building-the-form) basically
-defines the structure of the expected view data which shall be used for further
-processing - which most of the time relates to a PUT or POST request. This
-brings a lot of flexibility and allows to exactly define the structure of data
-to be received by the API.
+As we have seen in the section before, the FOSRestBundle relies on the
+`Symfony form component`_ to handle submission of view data. In fact, the
+`Symfony form builder`_ basically defines the structure of the expected view
+data which shall be used for further processing - which most of the time
+relates to a PUT or POST request. This brings a lot of flexibility and allows
+to exactly define the structure of data to be received by the API.
 
 Most of the time the requirements regarding a PUT/POST request are, in
 terms of data structure, fairly simple. The payload within a PUT or POST request
@@ -358,3 +278,5 @@ That was it!
 .. _`Abusing JSONP with Rosetta Flash`: http://miki.it/blog/2014/7/8/abusing-jsonp-with-rosetta-flash/
 .. _`NelmioSecurityBundle`: https://github.com/nelmio/NelmioSecurityBundle
 .. _`disable the content type sniffing for script resources`: https://github.com/nelmio/NelmioSecurityBundle#content-type-sniffing
+.. _`Symfony form component`: https://symfony.com/doc/current/components/form.html
+.. _`Symfony form builder`: https://symfony.com/doc/current/forms.html#building-forms

@@ -26,7 +26,7 @@ use Symfony\Component\Serializer\SerializerInterface;
  */
 final class SerializerConfigurationPass implements CompilerPassInterface
 {
-    public function process(ContainerBuilder $container)
+    public function process(ContainerBuilder $container): void
     {
         if ($container->has('fos_rest.serializer')) {
             $class = $container->getParameterBag()->resolveValue(
@@ -48,9 +48,6 @@ final class SerializerConfigurationPass implements CompilerPassInterface
 
             return;
         }
-
-        // Remove the exception normalizer linked to the jms normalizer
-        $container->removeDefinition('fos_rest.serializer.exception_normalizer.jms');
 
         // As there is no `jms_serializer.serializer` service, there is a `serializer` service
         $class = $container->getParameterBag()->resolveValue(

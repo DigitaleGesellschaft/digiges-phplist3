@@ -17,7 +17,7 @@ namespace FOS\RestBundle\Util;
  *
  * @author Mikhail Shamin <munk13@gmail.com>
  *
- * @internal since 2.8
+ * @internal
  */
 class ExceptionValueMap
 {
@@ -37,50 +37,20 @@ class ExceptionValueMap
     }
 
     /**
-     * Resolves the value corresponding to an exception object.
-     *
-     * @return bool|int|false Value found or false is not found
-     */
-    public function resolveException(\Exception $exception)
-    {
-        return $this->resolveThrowable($exception);
-    }
-
-    /**
-     * Resolves the value corresponding to an exception object.
-     *
-     * @return bool|int|false Value found or false is not found
-     *
-     * @internal since 2.8
-     */
-    public function resolveThrowable(\Throwable $exception)
-    {
-        return $this->doResolveClass(get_class($exception));
-    }
-
-    /**
-     * @internal
+     * @return bool|int|null null if not found
      */
     public function resolveFromClassName(string $className)
-    {
-        return $this->doResolveClass($className);
-    }
-
-    /**
-     * @return bool|int|false if not found
-     */
-    private function doResolveClass(string $class)
     {
         foreach ($this->map as $mapClass => $value) {
             if (!$value) {
                 continue;
             }
 
-            if ($class === $mapClass || is_subclass_of($class, $mapClass)) {
+            if ($className === $mapClass || is_subclass_of($className, $mapClass)) {
                 return $value;
             }
         }
 
-        return false;
+        return null;
     }
 }

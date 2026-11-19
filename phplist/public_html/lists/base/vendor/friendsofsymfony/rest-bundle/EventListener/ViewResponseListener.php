@@ -11,19 +11,20 @@
 
 namespace FOS\RestBundle\EventListener;
 
+use Doctrine\Common\Annotations\Reader;
+use Doctrine\Persistence\Proxy;
 use FOS\RestBundle\Controller\Annotations\View as ViewAnnotation;
 use FOS\RestBundle\FOSRestBundle;
 use FOS\RestBundle\View\View;
 use FOS\RestBundle\View\ViewHandlerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Template;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\Templating\TemplateReferenceInterface;
 
 /**
- * The ViewResponseListener class handles the View core event as well as the "@extra:Template" annotation.
+ * The ViewResponseListener class handles the kernel.view event and creates a {@see Response} for a {@see View} provided by the controller result.
  *
  * @author Lukas Kahwe Smith <smith@pooteeweet.org>
  *
@@ -31,27 +32,103 @@ use Symfony\Component\Templating\TemplateReferenceInterface;
  */
 class ViewResponseListener implements EventSubscriberInterface
 {
+    /**
+     * @var ViewHandlerInterface
+     */
     private $viewHandler;
+
     private $forceView;
 
-    public function __construct(ViewHandlerInterface $viewHandler, bool $forceView)
+    /**
+     * @var Reader|null
+     */
+    private $annotationReader;
+
+    public function __construct(ViewHandlerInterface $viewHandler, bool $forceView, ?Reader $annotationReader = null)
     {
         $this->viewHandler = $viewHandler;
         $this->forceView = $forceView;
+        $this->annotationReader = $annotationReader;
     }
 
     /**
-     * @param ViewEvent $event
+     * Extracts configuration for a {@see ViewAnnotation} from the controller if present.
      */
-    public function onKernelView($event)
+    public function onKernelController(ControllerEvent $event)
     {
         $request = $event->getRequest();
 
         if (!$request->attributes->get(FOSRestBundle::ZONE_ATTRIBUTE, true)) {
-            return false;
+            return;
         }
 
-        $configuration = $request->attributes->get('_template');
+        $controller = $event->getController();
+
+        if (!\is_array($controller) && method_exists($controller, '__invoke')) {
+            $controller = [$controller, '__invoke'];
+        }
+
+        if (!\is_array($controller)) {
+            return;
+        }
+
+        $className = $this->getRealClass(\get_class($controller[0]));
+        $object = new \ReflectionClass($className);
+        $method = $object->getMethod($controller[1]);
+
+        /** @var ViewAnnotation|null $classConfiguration */
+        $classConfiguration = null;
+
+        /** @var ViewAnnotation|null $methodConfiguration */
+        $methodConfiguration = null;
+
+        if (null !== $this->annotationReader) {
+            $classConfiguration = $this->getViewConfiguration($this->annotationReader->getClassAnnotations($object));
+            $methodConfiguration = $this->getViewConfiguration($this->annotationReader->getMethodAnnotations($method));
+        }
+
+        if (80000 <= \PHP_VERSION_ID) {
+            if (null === $classConfiguration) {
+                $classAttributes = array_map(
+                    function (\ReflectionAttribute $attribute) {
+                        return $attribute->newInstance();
+                    },
+                    $object->getAttributes(ViewAnnotation::class, \ReflectionAttribute::IS_INSTANCEOF)
+                );
+
+                $classConfiguration = $this->getViewConfiguration($classAttributes);
+            }
+
+            if (null === $methodConfiguration) {
+                $methodAttributes = array_map(
+                    function (\ReflectionAttribute $attribute) {
+                        return $attribute->newInstance();
+                    },
+                    $method->getAttributes(ViewAnnotation::class, \ReflectionAttribute::IS_INSTANCEOF)
+                );
+
+                $methodConfiguration = $this->getViewConfiguration($methodAttributes);
+            }
+        }
+
+        // An annotation/attribute on the method takes precedence over the class level
+        if (null !== $methodConfiguration) {
+            $request->attributes->set(FOSRestBundle::VIEW_ATTRIBUTE, $methodConfiguration);
+        } elseif (null !== $classConfiguration) {
+            $request->attributes->set(FOSRestBundle::VIEW_ATTRIBUTE, $classConfiguration);
+        }
+    }
+
+    public function onKernelView(ViewEvent $event): void
+    {
+        $request = $event->getRequest();
+
+        if (!$request->attributes->get(FOSRestBundle::ZONE_ATTRIBUTE, true)) {
+            return;
+        }
+
+        /** @var ViewAnnotation|null $configuration */
+        $configuration = $request->attributes->get(FOSRestBundle::VIEW_ATTRIBUTE);
 
         $view = $event->getControllerResult();
         if (!$view instanceof View) {
@@ -63,9 +140,6 @@ class ViewResponseListener implements EventSubscriberInterface
         }
 
         if ($configuration instanceof ViewAnnotation) {
-            if ($configuration->getTemplateVar(false)) {
-                $view->setTemplateVar($configuration->getTemplateVar(false), false);
-            }
             if (null !== $configuration->getStatusCode() && (null === $view->getStatusCode() || Response::HTTP_OK === $view->getStatusCode())) {
                 $view->setStatusCode($configuration->getStatusCode());
             }
@@ -78,88 +152,60 @@ class ViewResponseListener implements EventSubscriberInterface
                     $context->setGroups(array_merge($context->getGroups(), $configuration->getSerializerGroups()));
                 }
             }
-            if ($configuration->getSerializerEnableMaxDepthChecks()) {
-                $context->setMaxDepth(0, false);
-            }
             if (true === $configuration->getSerializerEnableMaxDepthChecks()) {
                 $context->enableMaxDepth();
             } elseif (false === $configuration->getSerializerEnableMaxDepthChecks()) {
                 $context->disableMaxDepth();
             }
-
-            $owner = $configuration->getOwner();
-
-            if ([] === $owner || null === $owner) {
-                $controller = $action = null;
-            } else {
-                [$controller, $action] = $owner;
-            }
-
-            $vars = $this->getDefaultVars($configuration, $controller, $action);
-        } else {
-            $vars = [];
         }
 
         if (null === $view->getFormat()) {
             $view->setFormat($request->getRequestFormat());
         }
 
-        if ($this->viewHandler->isFormatTemplating($view->getFormat(), false)
-            && !$view->getRoute()
-            && !$view->getLocation()
-        ) {
-            if (0 !== count($vars)) {
-                $parameters = (array) $this->viewHandler->prepareTemplateParameters($view, false);
-                foreach ($vars as $var) {
-                    if (!array_key_exists($var, $parameters)) {
-                        $parameters[$var] = $request->attributes->get($var);
-                    }
-                }
-                $view->setData($parameters);
-            }
-
-            if ($configuration && ($template = $configuration->getTemplate()) && !$view->getTemplate(false)) {
-                if ($template instanceof TemplateReferenceInterface) {
-                    $template->set('format', null);
-                }
-
-                $view->setTemplate($template, false);
-            }
-        }
-
-        $response = $this->viewHandler->handle($view, $request);
-
-        $event->setResponse($response);
+        $event->setResponse($this->viewHandler->handle($view, $request));
     }
 
     public static function getSubscribedEvents(): array
     {
-        // Must be executed before SensioFrameworkExtraBundle's listener
         return [
+            KernelEvents::CONTROLLER => 'onKernelController',
             KernelEvents::VIEW => ['onKernelView', 30],
         ];
     }
 
     /**
-     * @param object $controller
+     * @param object[] $annotations
      */
-    private function getDefaultVars(Template $template = null, $controller, string $action): array
+    private function getViewConfiguration(array $annotations): ?ViewAnnotation
     {
-        if (0 !== count($arguments = $template->getVars())) {
-            return $arguments;
-        }
+        $viewAnnotation = null;
 
-        if (!$template instanceof ViewAnnotation || $template->isPopulateDefaultVars(false)) {
-            $r = new \ReflectionObject($controller);
-
-            $arguments = [];
-            foreach ($r->getMethod($action)->getParameters() as $param) {
-                $arguments[] = $param->getName();
+        foreach ($annotations as $annotation) {
+            if (!$annotation instanceof ViewAnnotation) {
+                continue;
             }
 
-            return $arguments;
+            if (null === $viewAnnotation) {
+                $viewAnnotation = $annotation;
+            } else {
+                throw new \LogicException('Multiple "view" annotations are not allowed.');
+            }
         }
 
-        return [];
+        return $viewAnnotation;
+    }
+
+    private function getRealClass(string $class): string
+    {
+        if (class_exists(Proxy::class)) {
+            if (false === $pos = strrpos($class, '\\'.Proxy::MARKER.'\\')) {
+                return $class;
+            }
+
+            return substr($class, $pos + Proxy::MARKER_LENGTH + 2);
+        }
+
+        return $class;
     }
 }

@@ -13,21 +13,68 @@ namespace FOS\RestBundle\Controller\Annotations;
 
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Template;
 
+if (class_exists(Template::class)) {
+    /**
+     * Compat class for applications where SensioFrameworkExtraBundle is installed, to be removed when compatibility with the bundle is no longer provided.
+     *
+     * @internal
+     */
+    abstract class CompatView extends Template
+    {
+    }
+} else {
+    /**
+     * Compat class for applications where SensioFrameworkExtraBundle is not installed.
+     *
+     * @internal
+     */
+    abstract class CompatView
+    {
+        /**
+         * The controller (+action) this annotation is set to.
+         *
+         * @var array
+         *
+         * @note This property is declared within this compat class to not conflict with the {@see Template::$owner}
+         *       property when SensioFrameworkExtraBundle is present.
+         */
+        protected $owner = [];
+
+        /**
+         * @note This method is declared within this compat class to not conflict with the {@see Template::setOwner}
+         *       method when SensioFrameworkExtraBundle is present.
+         */
+        public function setOwner(array $owner)
+        {
+            $this->owner = $owner;
+        }
+
+        /**
+         * The controller (+action) this annotation is attached to.
+         *
+         * @return array
+         *
+         * @note This method is declared within this compat class to not conflict with the {@see Template::getOwner}
+         *        method when SensioFrameworkExtraBundle is present.
+         */
+        public function getOwner()
+        {
+            return $this->owner;
+        }
+    }
+}
+
 /**
  * View annotation class.
  *
  * @Annotation
  * @Target({"METHOD","CLASS"})
  */
-class View extends Template
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
+class View extends CompatView
 {
     /**
-     * @var string
-     */
-    protected $templateVar;
-
-    /**
-     * @var int
+     * @var int|null
      */
     protected $statusCode;
 
@@ -39,43 +86,35 @@ class View extends Template
     /**
      * @var bool
      */
-    protected $populateDefaultVars = true;
-
-    /**
-     * @var bool
-     */
     protected $serializerEnableMaxDepthChecks;
 
     /**
-     * Sets the template var name to be used for templating formats.
-     *
-     * @deprecated since 2.8
-     *
-     * @param string $templateVar
+     * @param array|string $data
      */
-    public function setTemplateVar($templateVar)
-    {
-        if (1 === func_num_args() || func_get_arg(1)) {
-            @trigger_error(sprintf('The %s() method is deprecated since FOSRestBundle 2.8.', __METHOD__), E_USER_DEPRECATED);
+    public function __construct(
+        $data = [],
+        array $vars = [],
+        bool $isStreamable = false,
+        array $owner = [],
+        ?int $statusCode = null,
+        array $serializerGroups = [],
+        bool $serializerEnableMaxDepthChecks = false
+    ) {
+        if ($this instanceof Template) {
+            trigger_deprecation('friendsofsymfony/rest-bundle', '3.7', 'Extending from "%s" in "%s" is deprecated, the $vars and $isStreamable constructor arguments will not be supported when "sensio/framework-extra-bundle" is not installed and will be removed completely in 4.0.', Template::class, static::class);
+
+            parent::__construct($data, $vars, $isStreamable, $owner);
+        } elseif ([] !== $vars) {
+            trigger_deprecation('friendsofsymfony/rest-bundle', '3.7', 'Extending from "%s" in "%s" is deprecated and "sensio/framework-extra-bundle" is not installed, the $vars and $isStreamable constructor arguments will be ignored and removed completely in 4.0.', Template::class, static::class);
         }
 
-        $this->templateVar = $templateVar;
-    }
+        $values = is_array($data) ? $data : [];
+        $this->statusCode = $values['statusCode'] ?? $statusCode;
+        $this->serializerGroups = $values['serializerGroups'] ?? $serializerGroups;
+        $this->serializerEnableMaxDepthChecks = $values['serializerEnableMaxDepthChecks'] ?? $serializerEnableMaxDepthChecks;
 
-    /**
-     * Returns the template var name to be used for templating formats.
-     *
-     * @deprecated since 2.8
-     *
-     * @return string
-     */
-    public function getTemplateVar()
-    {
-        if (0 === func_num_args() || func_get_arg(0)) {
-            @trigger_error(sprintf('The %s() method is deprecated since FOSRestBundle 2.8.', __METHOD__), E_USER_DEPRECATED);
-        }
-
-        return $this->templateVar;
+        // Use the setter to initialize the owner; when extending the Template class, the property will be private
+        $this->setOwner($values['owner'] ?? $owner);
     }
 
     /**
@@ -87,7 +126,7 @@ class View extends Template
     }
 
     /**
-     * @return int
+     * @return int|null
      */
     public function getStatusCode()
     {
@@ -108,34 +147,6 @@ class View extends Template
     public function getSerializerGroups()
     {
         return $this->serializerGroups;
-    }
-
-    /**
-     * @deprecated since 2.8
-     *
-     * @param bool $populateDefaultVars
-     */
-    public function setPopulateDefaultVars($populateDefaultVars)
-    {
-        if (1 === func_num_args() || func_get_arg(1)) {
-            @trigger_error(sprintf('The %s() method is deprecated since FOSRestBundle 2.8.', __METHOD__), E_USER_DEPRECATED);
-        }
-
-        $this->populateDefaultVars = (bool) $populateDefaultVars;
-    }
-
-    /**
-     * @deprecated since 2.8
-     *
-     * @return bool
-     */
-    public function isPopulateDefaultVars()
-    {
-        if (0 === func_num_args() || func_get_arg(0)) {
-            @trigger_error(sprintf('The %s() method is deprecated since FOSRestBundle 2.8.', __METHOD__), E_USER_DEPRECATED);
-        }
-
-        return $this->populateDefaultVars;
     }
 
     /**

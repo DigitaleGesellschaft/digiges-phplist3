@@ -1,0 +1,86 @@
+services:
+  app:
+    # todo: change to phplist dockerhub
+    image: tatevikg1/phplist4:test
+    container_name: base-distribution-app
+    ports:
+      - "${PHPLIST_PORT:-8081}:8081"
+    environment:
+      # Database connection (mirrors config/parameters.yml expectations)
+      PHPLIST_DATABASE_NAME: phplistdb
+      PHPLIST_DATABASE_USER: ${PHPLIST_DATABASE_USER:-phplist}
+      PHPLIST_DATABASE_PASSWORD: ${PHPLIST_DATABASE_PASSWORD:-phplist}
+      PHPLIST_DATABASE_DRIVER: ${PHPLIST_DATABASE_DRIVER:-pdo_mysql} # pdo_pgsql
+      PHPLIST_DATABASE_HOST: db # postgres
+      PHPLIST_DATABASE_PORT: 3306 # 5432
+      FRONT_END_BASE_URL: 'http://app:8081/'
+      API_BASE_URL: 'http://app:8081/'
+
+      # Symfony environment
+      APP_ENV: prod
+      APP_DEBUG: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./var/logs:/var/www/html/var/log
+      - ./var/cache:/var/www/html/var/cache
+      - ./docker/apache/servername.conf:/etc/apache2/conf-enabled/servername.conf:ro
+      - ./docker/apache/ports.conf:/etc/apache2/ports.conf:ro
+      - ./docker/apache/000-default.conf:/etc/apache2/sites-available/000-default.conf:ro
+    networks: [ appnet ]
+
+    command: >
+      sh -c "
+      mkdir -p /var/www/html/var/cache/prod /var/www/html/var/log
+      && chown -R www-data:www-data /var/www/html/var/cache /var/www/html/var/log
+      && chmod -R ug+rwX /var/www/html/var/cache /var/www/html/var/log
+      && rm -rf /var/www/html/var/cache/prod/*
+      && php bin/console cache:clear --env=prod --no-warmup
+      && php bin/console cache:warmup --env=prod
+      && exec apache2-foreground
+      "
+
+  db:
+    image: mysql:8.0
+    container_name: base-distribution-mysql
+    environment:
+      MYSQL_DATABASE: phplistdb
+      MYSQL_USER: phplist
+      MYSQL_PASSWORD: phplist
+      MYSQL_ROOT_PASSWORD: root
+    command: ["--default-authentication-plugin=mysql_native_password", "--innodb-buffer-pool-size=64M"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [appnet]
+
+  postgres:
+    image: postgres:15
+    container_name: base-distribution-postgres
+    environment:
+      POSTGRES_DB: phplistdb
+      POSTGRES_USER: phplist
+      POSTGRES_PASSWORD: phplist
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ appnet ]
+
+volumes:
+  db_data:
+  pg_data:
+  db_data_docker:
+
+networks:
+  appnet:

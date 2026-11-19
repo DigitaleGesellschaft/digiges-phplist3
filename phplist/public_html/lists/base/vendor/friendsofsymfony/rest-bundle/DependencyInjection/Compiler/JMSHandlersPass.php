@@ -24,17 +24,16 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class JMSHandlersPass implements CompilerPassInterface
 {
-    public function process(ContainerBuilder $container)
+    public function process(ContainerBuilder $container): void
     {
         if ($container->has('jms_serializer.handler_registry')) {
-            // the public alias prevents the handler registry definition from being removed
-            $container->setAlias('fos_rest.serializer.jms_handler_registry', new Alias('jms_serializer.handler_registry', true));
+            // perform the aliasing only when jms-serializer-bundle < 4.0
+            if (!$container->has('jms_serializer.handler_registry.service_locator')) {
+                // the public alias prevents the handler registry definition from being removed
+                $container->setAlias('fos_rest.serializer.jms_handler_registry', new Alias('jms_serializer.handler_registry', true));
+            }
 
             return;
-        }
-
-        if ($container->hasDefinition('fos_rest.serializer.exception_normalizer.jms')) {
-            $container->removeDefinition('fos_rest.serializer.exception_normalizer.jms');
         }
 
         $container->removeDefinition('fos_rest.serializer.handler_registry');

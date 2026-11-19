@@ -8,7 +8,7 @@
 define('PHPLISTINIT', true);
 error_reporting(0);
 
-define("VERSION","3.6.16");
+define("VERSION","3.6.17");
 if (!defined('DEVVERSION')) {
     define('DEVVERSION', false);
 }

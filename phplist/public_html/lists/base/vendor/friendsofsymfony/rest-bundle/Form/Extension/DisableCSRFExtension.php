@@ -11,7 +11,6 @@
 
 namespace FOS\RestBundle\Form\Extension;
 
-use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -23,7 +22,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  *
  * @author Grégoire Pineau
  *
- * @internal since 2.8
+ * @internal
  */
 class DisableCSRFExtension extends AbstractTypeExtension
 {
@@ -38,7 +37,7 @@ class DisableCSRFExtension extends AbstractTypeExtension
         $this->authorizationChecker = $authorizationChecker;
     }
 
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         if (!$this->tokenStorage->getToken()) {
             return;
@@ -51,14 +50,6 @@ class DisableCSRFExtension extends AbstractTypeExtension
         $resolver->setDefaults([
             'csrf_protection' => false,
         ]);
-    }
-
-    public function getExtendedType()
-    {
-        return method_exists(AbstractType::class, 'getBlockPrefix')
-            ? FormType::class
-            : 'form' // SF <2.8 BC
-            ;
     }
 
     public static function getExtendedTypes(): iterable

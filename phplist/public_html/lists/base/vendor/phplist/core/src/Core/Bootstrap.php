@@ -1,12 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 namespace PhpList\Core\Core;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Debug\Debug;
+use Exception;
+use RuntimeException;
+use Symfony\Component\Dotenv\Dotenv;
+use Symfony\Component\ErrorHandler\ErrorHandler;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use UnexpectedValueException;
 
 /**
  * This class bootstraps the phpList core system.
@@ -25,30 +30,12 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class Bootstrap
 {
-    /**
-     * @var Bootstrap|null
-     */
-    private static $instance = null;
-
-    /**
-     * @var bool
-     */
-    private $isConfigured = false;
-
-    /**
-     * @var string
-     */
-    private $environment = Environment::DEFAULT_ENVIRONMENT;
-
-    /**
-     * @var ApplicationKernel
-     */
-    private $applicationKernel = null;
-
-    /**
-     * @var ApplicationStructure
-     */
-    private $applicationStructure = null;
+    private static ?Bootstrap $instance = null;
+    private bool $isConfigured = false;
+    private string $environment = Environment::DEFAULT_ENVIRONMENT;
+    private ?ApplicationKernel $applicationKernel = null;
+    private ApplicationStructure $applicationStructure;
+    private ErrorHandler $errorHandler;
 
     /**
      * Protected constructor to avoid direct instantiation of this class.
@@ -58,6 +45,7 @@ class Bootstrap
     protected function __construct()
     {
         $this->applicationStructure = new ApplicationStructure();
+        $this->errorHandler = new ErrorHandler();
     }
 
     /**
@@ -75,7 +63,7 @@ class Bootstrap
     public static function getInstance(): Bootstrap
     {
         if (self::$instance === null) {
-            self::$instance = new static();
+            self::$instance = new self;
         }
 
         return self::$instance;
@@ -88,7 +76,7 @@ class Bootstrap
      *
      * @return void
      */
-    public static function purgeInstance()
+    public static function purgeInstance(): void
     {
         self::$instance = null;
     }
@@ -98,7 +86,7 @@ class Bootstrap
      *
      * @return Bootstrap fluent interface
      *
-     * @throws \UnexpectedValueException
+     * @throws UnexpectedValueException
      */
     public function setEnvironment(string $environment): Bootstrap
     {
@@ -108,25 +96,16 @@ class Bootstrap
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getEnvironment(): string
     {
         return $this->environment;
     }
 
-    /**
-     * @return bool
-     */
     private function isSymfonyDebugModeEnabled(): bool
     {
         return $this->environment !== Environment::PRODUCTION;
     }
 
-    /**
-     * @return bool
-     */
     private function isDebugEnabled(): bool
     {
         return $this->environment !== Environment::PRODUCTION;
@@ -140,11 +119,14 @@ class Bootstrap
      * @SuppressWarnings("PHPMD.ExitExpression")
      * @SuppressWarnings("PHPMD.Superglobals")
      *
-     * @return Bootstrap|null fluent interface
+     * @return Bootstrap fluent interface
      */
-    public function ensureDevelopmentOrTestingEnvironment()
+    public function ensureDevelopmentOrTestingEnvironment(): self
     {
-        $usesProxy = isset($_SERVER['HTTP_CLIENT_IP']) || isset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        if (isset($_ENV['APP_ENV']) && $_ENV['APP_ENV'] === Environment::TESTING) {
+            return $this;
+        }
+        $usesProxy = isset($_SERVER['HTTP_CLIENT_IP']);
         $isOnCli = PHP_SAPI === 'cli' || PHP_SAPI === 'cli-server';
         $isLocalRequest = isset($_SERVER['REMOTE_ADDR'])
             && in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1', '::1'], true);
@@ -157,7 +139,7 @@ class Bootstrap
     }
 
     /**
-     * Main entry point called at every request usually from global scope. Checks if everything is correct
+     * The main entry point called at every request usually from global scope. Checks if everything is correct
      * and loads the configuration.
      *
      * @return Bootstrap fluent interface
@@ -166,8 +148,48 @@ class Bootstrap
     {
         $this->isConfigured = true;
 
-        return $this->configureDebugging()
+        return $this->loadEnvironmentVariables()
+            ->configureDebugging()
             ->configureApplicationKernel();
+    }
+
+    /**
+     * Loads environment variables from the application's ".env" files (if present) using Symfony Dotenv,
+     * following the standard ".env" -> ".env.local" -> ".env.$environment" -> ".env.$environment.local" cascade.
+     *
+     * ".env.dist" is a template only and must never be used to source real configuration: Symfony Dotenv
+     * would otherwise silently load it (with its literal placeholder values) whenever ".env" is missing.
+     *
+     * @return Bootstrap fluent interface
+     *
+     * @throws RuntimeException if ".env" does not exist, or PHPLIST_SECRET was not resolved to a real value
+     * @SuppressWarnings("PHPMD.Superglobals")
+     */
+    private function loadEnvironmentVariables(): Bootstrap
+    {
+        $applicationRoot = $this->applicationStructure->getApplicationRoot();
+        $dotenvPath = $applicationRoot . '/.env';
+        if (!file_exists($dotenvPath)) {
+            throw new RuntimeException(
+                'No ".env" file was found at "' . $dotenvPath . '". Run "composer install"/"composer update" ' .
+                'to generate it from ".env.dist" (which is a template only and must not be used directly), ' .
+                'or create ".env" manually with a real PHPLIST_SECRET.',
+                1754766600
+            );
+        }
+
+        (new Dotenv())->loadEnv($dotenvPath, 'APP_ENV', $this->environment);
+
+        $secret = $_SERVER['PHPLIST_SECRET'] ?? $_ENV['PHPLIST_SECRET'] ?? '';
+        if ($secret === '' || $secret === '%s') {
+            throw new RuntimeException(
+                'PHPLIST_SECRET in ".env" is missing or still set to the ".env.dist" template placeholder. ' .
+                'Set it to a real, unique, freshly generated secret before starting the application.',
+                1754766601
+            );
+        }
+
+        return $this;
     }
 
     /**
@@ -175,42 +197,26 @@ class Bootstrap
      *
      * @return void
      *
-     * @throws \RuntimeException if configure has not been called before
+     * @throws RuntimeException if configure has not been called before
      */
-    private function assertConfigureHasBeenCalled()
+    private function assertConfigureHasBeenCalled(): void
     {
         if (!$this->isConfigured) {
-            throw new \RuntimeException('Please call configure() first.', 1501170550);
+            throw new RuntimeException('Please call configure() first.', 1501170550);
         }
     }
 
     /**
      * Dispatches the current HTTP request (if there is any).
      *
-     * @SuppressWarnings("PHPMD.StaticAccess")
-     *
      * @return null
      *
-     * @throws \RuntimeException if configure has not been called before
-     * @throws \Exception
+     * @throws RuntimeException if configure has not been called before
+     * @throws Exception
      */
     public function dispatch()
     {
         $this->assertConfigureHasBeenCalled();
-
-        if(strpos($_SERVER['REQUEST_URI'], '/api.php') === false) {
-            $splittedUrl = explode('/', $_SERVER['REQUEST_URI']);
-
-            foreach($splittedUrl as $key => $urlFragment) {
-                if($urlFragment === 'api' && $splittedUrl[$key + 1] === 'v2') {
-                    unset($splittedUrl[$key + 1]);
-                    $splittedUrl[$key] = 'api.php';
-                    break;
-                }
-            }
-
-            $_SERVER['REQUEST_URI'] = implode('/', $splittedUrl);
-        }
 
         $request = Request::createFromGlobals();
         $response = $this->getApplicationKernel()->handle($request);
@@ -226,7 +232,7 @@ class Bootstrap
     private function configureDebugging(): Bootstrap
     {
         if ($this->isDebugEnabled()) {
-            Debug::enable();
+            $this->errorHandler->register();
         }
 
         return $this;
@@ -248,7 +254,7 @@ class Bootstrap
     /**
      * @return ApplicationKernel
      *
-     * @throws \RuntimeException if configure has not been called before
+     * @throws RuntimeException if configure has not been called before
      */
     public function getApplicationKernel(): ApplicationKernel
     {
@@ -272,7 +278,7 @@ class Bootstrap
     /**
      * @return EntityManagerInterface
      *
-     * @throws \RuntimeException if configure has not been called before
+     * @throws RuntimeException if configure has not been called before
      */
     public function getEntityManager(): EntityManagerInterface
     {
@@ -292,7 +298,7 @@ class Bootstrap
      *
      * @return string the absolute path without the trailing slash.
      *
-     * @throws \RuntimeException if there is no composer.json in the application root
+     * @throws RuntimeException if there is no composer.json in the application root
      */
     public function getApplicationRoot(): string
     {

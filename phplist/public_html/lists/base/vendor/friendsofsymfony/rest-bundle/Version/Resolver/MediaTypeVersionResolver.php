@@ -16,17 +16,12 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @author Ener-Getick <egetick@gmail.com>
- *
- * @final since 2.8
  */
-class MediaTypeVersionResolver implements VersionResolverInterface
+final class MediaTypeVersionResolver implements VersionResolverInterface
 {
     private $regex;
 
-    /**
-     * @param string $regex
-     */
-    public function __construct($regex)
+    public function __construct(string $regex)
     {
         $this->regex = $regex;
     }
@@ -34,7 +29,7 @@ class MediaTypeVersionResolver implements VersionResolverInterface
     /**
      * {@inheritdoc}
      */
-    public function resolve(Request $request)
+    public function resolve(Request $request): ?string
     {
         if (!$request->attributes->has('media_type') || false === preg_match($this->regex, $request->attributes->get('media_type'), $matches)) {
             return null;
