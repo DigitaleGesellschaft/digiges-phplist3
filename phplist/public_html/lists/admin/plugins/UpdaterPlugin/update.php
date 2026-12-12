@@ -25,14 +25,18 @@ namespace phpList\plugin\UpdaterPlugin;
 use Exception;
 
 if (!isset($updaterConfig)) {
-    $link = sprintf(
-        '<a href="%s" target="_blank">%s</a>',
-        'https://resources.phplist.com/plugin/updater',
-        'plugin documentation.'
-    );
-    echo sprintf('This plugin needs to be configured, see the %s', $link);
+    if (isset($addonsUpdater)) {
+        $updaterConfig = $addonsUpdater;
+    } else {
+        $link = sprintf(
+            '<a href="%s" target="_blank">%s</a>',
+            'https://resources.phplist.com/plugin/updater',
+            'plugin documentation.'
+        );
+        echo sprintf('This plugin needs to be configured, see the %s', $link);
 
-    return;
+        return;
+    }
 }
 
 if (!isset($_SESSION['updater_version'])) {

@@ -122,4 +122,5 @@ $strForward = 'Jatka';
 $strFwd = 'Fwd'; # Viestin otsikko
 
 
-?>
+// do not finish with the closing php tag
+// that may cause issues with redirections

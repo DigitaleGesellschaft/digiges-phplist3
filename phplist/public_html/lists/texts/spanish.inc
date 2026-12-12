@@ -102,13 +102,17 @@ $strUserExistsExplanationStart = '<br/>para obtener su password, haga clic ';
 $strUserExistsExplanationLink = 'aquí';
 $strUserExistsExplanationEnd = ' para ir a la página donde puede pedir su ubicación personal';
 $strExplainBlacklist 	= 'El e-mail que ingrese aquí será registrada en nuestra base de datos con el único propósito de bloquear cualquier correo enviado desde este sistema.';
+  
+$strUserExistsResubscribe = 'Ya existe un usuario con ese e-mail';
+$strUserExistsResubscribeExplanation = 'Ingrese a sus <a href="%s">preferencias</a> para actualizar sus datos.';
+
 $strForwardTitle 		= 'Reenviar el mensaje a otra persona';
 $strForwardSubtitle 	= 'Reenviando el mensaje con asunto ';
 $strForwardEnterEmail 	= 'Por favor, ingrese un mail válido al que reenviar este mensaje';
 $strForwardInvalidEmail = '%s is not a valid e-mail address';
 $strForwardBlacklistedEmail = 'El receptor ha solicitado de NO recibir correos electrónicos de este sistema.';
 $strForwardEnterEmails 	= 'Por favor, introduzca un máximo de %s emails válidos para reenviar en este cuadro, uno por línea';
-$strForwardPersonalNote = 'Puede introducir un mensaje de texto (de % caracteres máximo) que se antepondrá al correo enviado';
+$strForwardPersonalNote = 'Puede introducir un mensaje de texto (de %d caracteres máximo) que se antepondrá al correo enviado';
 $strForwardSuccessInfo 	='El mensaje ha sido reenviado';
 $strForwardFailInfo 	= 'El reenvío del mensaje a fallado';
 $strForwardAlreadyDone 	= 'Este mensaje ha sido exitosamente reenviado al mail';
@@ -119,4 +123,7 @@ $strForwardFooter 		= 'Este mensaje le ha sido enviado por [FORWARDEDBY].
   Para suscribirse debe ir a ';
 $strForward 			= 'Reenviar';
 $strFwd 				= 'Fwd'; # short version of forward for e-mail subject
-?>
+
+
+// do not finish with the closing php tag
+// that may cause issues with redirections

@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'phplist/base-distribution',
-        'pretty_version' => 'v3.6.17',
-        'version' => '3.6.17.0',
-        'reference' => '84859643ac17728127007183b6a86e70fab93c3e',
+        'pretty_version' => 'v3.7.0',
+        'version' => '3.7.0.0',
+        'reference' => 'f69dc97cd3a6705dffb2c7e6c8c5b534bac05e02',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -479,9 +479,9 @@
             'dev_requirement' => false,
         ),
         'phplist/base-distribution' => array(
-            'pretty_version' => 'v3.6.17',
-            'version' => '3.6.17.0',
-            'reference' => '84859643ac17728127007183b6a86e70fab93c3e',
+            'pretty_version' => 'v3.7.0',
+            'version' => '3.7.0.0',
+            'reference' => 'f69dc97cd3a6705dffb2c7e6c8c5b534bac05e02',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
