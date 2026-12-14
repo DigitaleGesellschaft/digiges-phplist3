@@ -16,7 +16,7 @@ if (!\class_exists(PhpList_Core_Core_ApplicationKernelDevDebugContainer::class, 
 
 return new \Container0ndx4z1\PhpList_Core_Core_ApplicationKernelDevDebugContainer([
     'container.build_hash' => '0ndx4z1',
-    'container.build_id' => '3e857bd7',
-    'container.build_time' => 1786289203,
+    'container.build_id' => 'aa9c431c',
+    'container.build_time' => 1786383987,
     'container.runtime_mode' => \in_array(\PHP_SAPI, ['cli', 'phpdbg', 'embed'], true) ? 'web=0' : 'web=1',
 ], __DIR__.\DIRECTORY_SEPARATOR.'Container0ndx4z1');

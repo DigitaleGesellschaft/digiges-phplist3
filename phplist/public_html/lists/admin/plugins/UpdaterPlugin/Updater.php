@@ -177,7 +177,7 @@ class Updater
 
     public function replaceFiles($listsDir)
     {
-        global $updaterConfig, $configfile;
+        global $allplugins, $updaterConfig, $configfile;
 
         $backupDir = sprintf('%s/phplist_backup_%s_%s', $this->workDir, VERSION, date('YmdHis'));
 
@@ -203,6 +203,7 @@ class Updater
 
         // create set of specific files and directories to be copied from the backup
         $additionalFiles = [];
+        $doNotInstall = $updaterConfig['do_not_install'] ?? [];
 
         if (realpath($configfile) == realpath("$listsDir/config/config.php")) {
             // config file is in the default location, restore config.php and any additional files
@@ -219,9 +220,27 @@ class Updater
             $distPlugins = scandir("$distListsDir/admin/plugins");
             $installedPlugins = scandir("$listsDir/admin/plugins");
             $additional = array_diff($installedPlugins, $distPlugins);
+            $existing = array_intersect($installedPlugins, $distPlugins);
 
             foreach ($additional as $file) {
                 $additionalFiles[] = "admin/plugins/$file";
+            }
+            // avoid replacing a plugin with an earlier version
+            foreach ($existing as $file) {
+                if (is_readable("$listsDir/admin/plugins/$file.php")
+                    && is_readable($f1 = "$listsDir/admin/plugins/$file/version.txt")
+                    && is_readable($f2 = "$distListsDir/admin/plugins/$file/version.txt")) {
+                    $installedVersion = file_get_contents($f1);
+                    $distVersion = file_get_contents($f2);
+                    $this->logger->debug('plugin versions', [$file, $distVersion, $installedVersion]);
+
+                    if (version_compare($distVersion, $installedVersion) < 0) {
+                        $doNotInstall[] = "admin/plugins/$file.php";
+                        $doNotInstall[] = "admin/plugins/$file";
+                        $additionalFiles[] = "admin/plugins/$file.php";
+                        $additionalFiles[] = "admin/plugins/$file";
+                    }
+                }
             }
         }
 
@@ -233,7 +252,6 @@ class Updater
         $fs->mkdir($backupDir, 0755);
 
         // backup and move the files and directories in the distribution /lists directory
-        $doNotInstall = $updaterConfig['do_not_install'] ?? [];
 
         foreach (scandir($distListsDir) as $file) {
             if ($file == '.' || $file == '..') {
