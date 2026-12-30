@@ -71,16 +71,39 @@ class ArrayDenormalizer implements ContextAwareDenormalizerInterface, Denormaliz
             }
         }
 
+        if (\is_array($objectsToPopulate = $context[AbstractNormalizer::OBJECT_TO_POPULATE] ?? null)) {
+            unset($context[AbstractNormalizer::OBJECT_TO_POPULATE]);
+
+            if (array_is_list($objectsToPopulate)) {
+                // positions are not identities, the payload can list different items
+                $objectsToPopulate = [];
+            }
+        } else {
+            $objectsToPopulate = [];
+        }
+
+        // writing into $data would copy it for each collected error whose trace holds it
+        $denormalized = [];
+
         foreach ($data as $key => $value) {
+            if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                // the errors collected so far are reported without denormalizing the remaining items
+                break;
+            }
+
             $subContext = $context;
             $subContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? \sprintf('%s[%s]', $context['deserialization_path'], $key) : "[$key]";
 
+            if (\is_object($objectsToPopulate[$key] ?? null) || \is_array($objectsToPopulate[$key] ?? null)) {
+                $subContext[AbstractNormalizer::OBJECT_TO_POPULATE] = $objectsToPopulate[$key];
+            }
+
             $this->validateKeyType($builtinTypes, $key, $subContext['deserialization_path']);
 
-            $data[$key] = $this->denormalizer->denormalize($value, $type, $format, $subContext);
+            $denormalized[$key] = $this->denormalizer->denormalize($value, $type, $format, $subContext);
         }
 
-        return $data;
+        return $denormalized;
     }
 
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool

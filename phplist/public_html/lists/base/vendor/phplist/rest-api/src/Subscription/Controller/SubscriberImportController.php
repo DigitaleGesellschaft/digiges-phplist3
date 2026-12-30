@@ -6,11 +6,12 @@ namespace PhpList\RestBundle\Subscription\Controller;
 
 use Exception;
 use OpenApi\Attributes as OA;
-use PhpList\Core\Domain\Identity\Model\PrivilegeFlag;
+use PhpList\Core\Domain\Identity\Service\PermissionChecker;
 use PhpList\Core\Domain\Subscription\Exception\CouldNotReadUploadedFileException;
 use PhpList\Core\Domain\Subscription\Model\Dto\SubscriberImportOptions;
+use PhpList\Core\Domain\Subscription\Model\Subscriber;
 use PhpList\Core\Domain\Subscription\Service\SubscriberCsvImporter;
-use PhpList\Core\Security\Authentication;
+use PhpList\Core\Domain\Identity\Service\Authentication;
 use PhpList\RestBundle\Common\Controller\BaseController;
 use PhpList\RestBundle\Common\Validator\RequestValidator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -18,19 +19,19 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/subscribers', name: 'subscriber_import_')]
 class SubscriberImportController extends BaseController
 {
-    private SubscriberCsvImporter $importManager;
-
     public function __construct(
         Authentication $authentication,
         RequestValidator $validator,
-        SubscriberCsvImporter $importManager
+        private readonly SubscriberCsvImporter $importManager,
+        private readonly PermissionChecker $permissionChecker,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct($authentication, $validator);
-        $this->importManager = $importManager;
     }
 
     #[Route('/import', name: 'csv', methods: ['POST'])]
@@ -115,7 +116,7 @@ class SubscriberImportController extends BaseController
     public function importSubscribers(Request $request): JsonResponse
     {
         $admin = $this->requireAuthentication($request);
-        if (!$admin->getPrivileges()->has(PrivilegeFlag::Subscribers)) {
+        if (!$this->permissionChecker->canCreate($admin, Subscriber::class)) {
             throw $this->createAccessDeniedException('You are not allowed to create subscribers.');
         }
 
@@ -123,11 +124,17 @@ class SubscriberImportController extends BaseController
         $file = $request->files->get('file');
 
         if (!$file) {
-            return $this->json(['message' => 'No file uploaded'], Response::HTTP_BAD_REQUEST);
+            return $this->json(
+                ['message' => $this->translator->trans('No file uploaded')],
+                Response::HTTP_BAD_REQUEST
+            );
         }
 
         if ($file->getClientMimeType() !== 'text/csv' && $file->getClientOriginalExtension() !== 'csv') {
-            return $this->json(['message' => 'File must be a CSV'], Response::HTTP_BAD_REQUEST);
+            return $this->json(
+                ['message' => $this->translator->trans('File must be a CSV')],
+                Response::HTTP_BAD_REQUEST
+            );
         }
 
         try {
@@ -147,7 +154,10 @@ class SubscriberImportController extends BaseController
             ]);
         } catch (CouldNotReadUploadedFileException $exception) {
             return $this->json([
-                'message' => 'Could not read uploaded file. ' . $exception->getMessage()
+                'message' => $this->translator->trans(
+                    'Could not read uploaded file. %message%',
+                    ['%message%' => $exception->getMessage()]
+                )
             ], Response::HTTP_BAD_REQUEST);
         } catch (Exception $e) {
             return $this->json([

@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Transport\Serialization;
 
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\MessageDecodingFailedStamp;
 use Symfony\Component\Messenger\Stamp\NonSendableStampInterface;
 
@@ -41,7 +42,7 @@ class PhpSerializer implements SerializerInterface
 
     public function decode(array $encodedEnvelope): Envelope
     {
-        if (empty($encodedEnvelope['body'])) {
+        if (!\is_string($encodedEnvelope['body'] ?? null) || '' === $encodedEnvelope['body']) {
             throw new MessageDecodingFailedException('Encoded envelope should have at least a "body", or maybe you should implement your own serializer.');
         }
 
@@ -57,6 +58,11 @@ class PhpSerializer implements SerializerInterface
     public function encode(Envelope $envelope): array
     {
         $envelope = $envelope->withoutStampsOfType(NonSendableStampInterface::class);
+
+        // handler results are for synchronous callers: retries only need the names of the handlers that already ran
+        if ($handledStamps = $envelope->all(HandledStamp::class)) {
+            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_map(static fn (HandledStamp $stamp) => new HandledStamp(null, $stamp->getHandlerName()), $handledStamps));
+        }
 
         $body = addslashes(serialize($envelope));
 
@@ -105,6 +111,9 @@ class PhpSerializer implements SerializerInterface
         if (!$envelope instanceof Envelope) {
             throw new MessageDecodingFailedException('Could not decode message into an Envelope.');
         }
+
+        // encoding strips these stamps, so they never come from a transport
+        $envelope = $envelope->withoutStampsOfType(NonSendableStampInterface::class);
 
         if ($envelope->getMessage() instanceof \__PHP_Incomplete_Class) {
             $envelope = $envelope->with(new MessageDecodingFailedStamp());

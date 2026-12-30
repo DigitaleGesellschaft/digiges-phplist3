@@ -7,13 +7,16 @@ monolog:
 #        graylog:
 #            type: gelf
 #            publisher:
-#                hostname: '%graylog_host%'
-#                port: '%graylog_port%'
+#                hostname: '%graylog.host%'
+#                port: '%graylog.port%'
 #            level: error
         # Local file logging as backup
         main:
             type: fingers_crossed
             action_level: error
+            # keep only the latest records as context for an error: unbounded, the buffer grows with every log line
+            # of a long-running worker or campaign send, until the process runs out of memory
+            buffer_size: 200
             handler: nested
         nested:
             type: stream

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build a production image for phpList base-distribution (Symfony-based)
-FROM php:8.1-apache-bullseye
+FROM php:8.2-apache-bookworm
 
 # Set workdir
 WORKDIR /var/www/html
@@ -24,10 +24,6 @@ RUN for i in 1 2 3; do apt-get update && break || sleep 5; done \
         pdo pdo_mysql pdo_pgsql zip intl imap gd \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt install -y nodejs \
-    && npm install -g yarn
-
 # Enable Apache modules and set DocumentRoot to /public
 RUN a2enmod rewrite headers \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
@@ -36,7 +32,7 @@ RUN a2enmod rewrite headers \
     && a2enconf phplist
 
 # Copy composer definition first and install dependencies
-COPY composer.json composer.lock package.json yarn.lock ./
+COPY composer.json composer.lock ./
 
 # Install Composer
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
@@ -48,8 +44,14 @@ RUN php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');" \
 # Ensure config directory exists for Composer scripts that write into it
 COPY config ./config
 
-# Install PHP dependencies (include scripts so phpList creates config structure)
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+COPY scripts ./scripts
+
+# Install PHP dependencies (include scripts so phpList creates config structure).
+# The post-install hook writes .env with a freshly generated PHPLIST_SECRET; blank it in the same layer so no
+# secret is baked into (and shared by every user of) the published image.
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && sed -i 's/^PHPLIST_SECRET=.*/PHPLIST_SECRET=/' .env \
+    && ! grep -q '^PHPLIST_SECRET=.' .env
 
 # Copy the rest of the application (except files ignored by .dockerignore)
 COPY . .
@@ -64,7 +66,7 @@ RUN chown -R www-data:www-data var public \
     && find var -type d -exec chmod 775 {} \; \
     && find var -type f -exec chmod 664 {} \;
 
-# Build frontend assets once, during image build
+# Copy the pre-built phplist/web-frontend assets into public/build
 RUN composer run-script build-web-frontend-assets
 
 # Expose port and run Apache

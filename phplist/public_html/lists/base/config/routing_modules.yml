@@ -6,22 +6,27 @@ phplist/rest-api.rest-api-identity:
     type: attribute
     prefix: /api/v2
     resource: '@PhpListRestBundle/Identity/Controller/'
+    name_prefix: api_
 phplist/rest-api.rest-api-analitics:
     type: attribute
     prefix: /api/v2
     resource: '@PhpListRestBundle/Statistics/Controller/'
+    name_prefix: api_
 phplist/rest-api.rest-api-messaging:
     type: attribute
     prefix: /api/v2
     resource: '@PhpListRestBundle/Messaging/Controller/'
+    name_prefix: api_
 phplist/rest-api.rest-api-subscription:
     type: attribute
     prefix: /api/v2
     resource: '@PhpListRestBundle/Subscription/Controller/'
+    name_prefix: api_
 phplist/rest-api.rest-api-configuration:
     type: attribute
     prefix: /api/v2
     resource: '@PhpListRestBundle/Configuration/Controller/'
+    name_prefix: api_
 phplist/web-frontend.rest-api:
     type: attribute
     prefix: /

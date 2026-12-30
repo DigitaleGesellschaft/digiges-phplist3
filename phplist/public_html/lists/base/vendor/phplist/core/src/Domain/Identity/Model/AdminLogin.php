@@ -25,8 +25,8 @@ class AdminLogin implements DomainModel, Identity
     #[ORM\JoinColumn(name: 'adminid', referencedColumnName: 'id', nullable: false)]
     private Administrator $administrator;
 
-    #[ORM\Column(name: 'moment', type: 'bigint')]
-    private int $moment;
+    #[ORM\Column(type: 'bigint', nullable: false)]
+    private int|string $moment;
 
     #[ORM\Column(name: 'remote_ip4', type: 'string', length: 32)]
     private string $remoteIp4;
@@ -42,13 +42,12 @@ class AdminLogin implements DomainModel, Identity
 
     public function __construct(
         Administrator $administrator,
-        DateTimeInterface $createdAt,
         string $remoteIp4,
         string $remoteIp6,
         string $sessionId,
     ) {
         $this->administrator = $administrator;
-        $this->moment = $createdAt->getTimestamp();
+        $this->moment = time();
         $this->remoteIp4 = $remoteIp4;
         $this->remoteIp6 = $remoteIp6;
         $this->sessionId = $sessionId;
@@ -77,7 +76,7 @@ class AdminLogin implements DomainModel, Identity
 
     public function getCreatedAt(): DateTimeInterface
     {
-        return (new DateTimeImmutable())->setTimestamp($this->moment);
+        return (new DateTimeImmutable())->setTimestamp((int) $this->moment);
     }
 
     public function getRemoteIp4(): string

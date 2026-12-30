@@ -29,22 +29,9 @@ class WorkflowsConfig
         return $this;
     }
 
-    /**
-     * @template TValue of mixed
-     * @param TValue $value
-     * @return \Symfony\Config\Framework\Workflows\WorkflowsConfig|$this
-     * @psalm-return (TValue is array ? \Symfony\Config\Framework\Workflows\WorkflowsConfig : static)
-     */
-    public function workflows(string $name, mixed $value = []): \Symfony\Config\Framework\Workflows\WorkflowsConfig|static
+    public function workflows(string $name, array $value = []): \Symfony\Config\Framework\Workflows\WorkflowsConfig
     {
-        if (!\is_array($value)) {
-            $this->_usedProperties['workflows'] = true;
-            $this->workflows[$name] = $value;
-
-            return $this;
-        }
-
-        if (!isset($this->workflows[$name]) || !$this->workflows[$name] instanceof \Symfony\Config\Framework\Workflows\WorkflowsConfig) {
+        if (!isset($this->workflows[$name])) {
             $this->_usedProperties['workflows'] = true;
             $this->workflows[$name] = new \Symfony\Config\Framework\Workflows\WorkflowsConfig($value);
         } elseif (1 < \func_num_args()) {

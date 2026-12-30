@@ -23,8 +23,9 @@ class AttachmentAdder
         private readonly EventLogManager $eventLogManager,
         private readonly OnceCacheGuard $onceCacheGuard,
         private readonly FileHelper $fileHelper,
-        #[Autowire('%phplist.attachment_download_url%')] private readonly string $attachmentDownloadUrl,
-        #[Autowire('%phplist.attachment_repository_path%')] private readonly string $attachmentRepositoryPath = '/tmp',
+        private readonly AttachmentLinkBuilder $linkBuilder,
+        #[Autowire('%messaging.attachment.repository_path%')]
+        private readonly string $attachmentRepositoryPath = '/tmp',
     ) {
     }
 
@@ -57,8 +58,7 @@ class AttachmentAdder
                     break;
 
                 case OutputFormat::Text:
-                    $hash = $forwarded ? Attachment::FORWARD : $email->getTo()[0]->getAddress();
-                    $viewUrl = $this->attachmentDownloadUrl . '/' . $att->getId() . '/?uid=' . urlencode($hash);
+                    $viewUrl = $this->linkBuilder->build($email, $att, $forwarded);
 
                     $email->text(
                         $email->getTextBody()

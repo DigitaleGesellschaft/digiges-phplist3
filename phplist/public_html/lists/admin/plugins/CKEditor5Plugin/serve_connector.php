@@ -27,12 +27,12 @@ $userDirectory = $uploadPath;
 $publicURL = $GLOBALS['admin_scheme'] . '://' . getConfig('website') . "/$uploadDir/";
 
 if (defined('IMAGE_DIR_PER_ADMIN') && IMAGE_DIR_PER_ADMIN) {
-    $userId = $_SESSION['logindetails']['id'];
+    $userId = (int)$_SESSION['logindetails']['id'];
     $userDirectory = $uploadPath . $userId . '/';
-    $publicURL .= $userId;
+    $publicURL .= $userId . '/';
 }
-$imagePath = $uploadPath . '/' . getConfig('elfinder_image_directory');
-$filePath = $uploadPath . '/' . getConfig('elfinder_files_directory');
+$imagePath = rtrim($userDirectory, '/') . '/' . getConfig('elfinder_image_directory');
+$filePath = rtrim($userDirectory, '/') . '/' . getConfig('elfinder_files_directory');
 $thumbnailDirectory = getConfig('elfinder_thumbnail_directory') ?: '.tmb';
 $thumbnailPath = $imagePath . '/' . $thumbnailDirectory;
 
@@ -60,6 +60,19 @@ if (!is_dir($userDirectory . '/.trash/')) {
 $allowedUploadImageTypes = array(
     'image/x-ms-bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/x-icon',
 );
+$allowedUploadFileTypes = array_merge($allowedUploadImageTypes, array(
+    'application/pdf', 'text/plain', 'text/csv', 'application/zip',
+    'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.oasis.opendocument.text',
+    'application/vnd.oasis.opendocument.spreadsheet',
+));
+// extension based check, as MIME detection alone can be fooled
+$imageNamePattern = '/^[^.\/][^\/]*\.(gif|jpe?g|png|bmp|ico)$/i';
+$fileNamePattern = '/^[^.\/][^\/]*\.(gif|jpe?g|png|bmp|ico|pdf|txt|csv|zip|docx?|xlsx?|pptx?|odt|ods)$/i';
+$dirNamePattern = '/^[^.\/][^\/]*$/';
 
 $opts = array(
     'debug' => false,
@@ -70,7 +83,7 @@ $opts = array(
             'path'          => $userDirectory . '/.trash/',
             'winHashFix'    => DIRECTORY_SEPARATOR !== '/',
             'uploadDeny'    => array('all'),
-            'uploadAllow'   => array('all'),
+            'uploadAllow'   => array(),
             'uploadOrder'   => array('deny', 'allow'),
             'accessControl' => 'access',
         ),
@@ -82,7 +95,10 @@ $opts = array(
             'trashHash'     => 't1_Lw',
             'winHashFix'    => DIRECTORY_SEPARATOR !== '/',
             'uploadDeny'    => array('all'),
-            'uploadAllow'   => array('all'),
+            'uploadAllow'   => $allowedUploadImageTypes,
+            'acceptedName'  => $imageNamePattern,
+            'acceptedDirname' => $dirNamePattern,
+            'disabled'      => array('extract', 'netmount'),
             'uploadOrder'   => array('deny', 'allow'),
             'accessControl' => 'access'
         ),
@@ -90,7 +106,10 @@ $opts = array(
             'driver'        => 'LocalFileSystem',
             'path'          => $filePath,
             'URL'           => $publicURL . getConfig('elfinder_files_directory') . '/',
-            'uploadAllow'   => array('all'),
+            'uploadAllow'   => $allowedUploadFileTypes,
+            'acceptedName'  => $fileNamePattern,
+            'acceptedDirname' => $dirNamePattern,
+            'disabled'      => array('extract', 'netmount'),
             'uploadDeny'    => array('all'),
             'uploadOrder'   => array('deny', 'allow'),
             'accessControl' => 'access',

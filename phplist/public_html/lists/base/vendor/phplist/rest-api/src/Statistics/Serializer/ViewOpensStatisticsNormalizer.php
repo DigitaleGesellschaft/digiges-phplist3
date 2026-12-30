@@ -23,9 +23,9 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 class ViewOpensStatisticsNormalizer implements NormalizerInterface
 {
     /**
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
-    public function normalize(mixed $object, string $format = null, array $context = []): array
+    public function normalize(mixed $object, ?string $format = null, array $context = []): array
     {
         if (!is_array($object) || !isset($object['campaigns'])) {
             return [];
@@ -64,10 +64,20 @@ class ViewOpensStatisticsNormalizer implements NormalizerInterface
     }
 
     /**
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
-    public function supportsNormalization(mixed $data, string $format = null, array $context = []): bool
+    public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
         return is_array($data) && isset($data['items']) && isset($context['view_opens_statistics']);
+    }
+
+    /**
+     * Support depends on the serialization context, so the result must not be cached by the serializer.
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+     */
+    public function getSupportedTypes(?string $format): array
+    {
+        return ['*' => false];
     }
 }

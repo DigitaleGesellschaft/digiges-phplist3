@@ -8,7 +8,7 @@ return array (
   'saml_realm' => 'master',
   'saml_trusted_url_domains' => 'localhost',
   'saml_session_cookie_domain' => '.localhost',
-  'saml_session_save_path' => '/var/lib/php/sessions',
+  'saml_session_save_path' => '',
   'saml_secret_salt' => 'defaultsecretsalt',
   'saml_admin_password' => '123',
 );

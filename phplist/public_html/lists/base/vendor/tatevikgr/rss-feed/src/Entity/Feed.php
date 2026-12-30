@@ -19,10 +19,10 @@ class Feed
     #[ORM\Column(type: 'text')]
     private string $url = '';
 
-    #[ORM\Column(type: 'string', length: 100)]
+    #[ORM\Column(type: 'string', length: 100, options: ['default' => ''])]
     private string $etag = '';
 
-    #[ORM\Column(name: 'lastmodified', type: 'string', length: 100)]
+    #[ORM\Column(name: 'lastmodified', type: 'string', length: 100, options: ['default' => ''])]
     private string $lastModified = '';
 
     public function getId(): ?int { return $this->id; }

@@ -25,12 +25,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 class MessageMetadataRequest implements RequestDtoInterface, RequestInterface
 {
+    public const NON_DRAFT_GROUP = 'non_draft';
+
     #[Assert\NotBlank]
     #[Assert\Choice(['draft', 'sent', 'prepared', 'submitted', 'suspended'])]
     public string $status;
 
     /**
-     * @SuppressWarnings(PHPMD.StaticAccess)
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function getDto(): MessageMetadataDto
     {

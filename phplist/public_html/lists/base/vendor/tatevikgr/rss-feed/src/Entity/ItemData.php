@@ -13,14 +13,14 @@ class ItemData
 {
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: FeedItem::class)]
-    #[ORM\JoinColumn(name: 'itemid', referencedColumnName: 'id', nullable: false)]
+    #[ORM\JoinColumn(name: 'itemid', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private FeedItem $item;
 
     #[ORM\Id]
     #[ORM\Column(type: 'string', length: 100)]
     private string $property;
 
-    #[ORM\Column(type: 'text', name: 'value')]
+    #[ORM\Column(type: 'text', name: 'value', nullable: true)]
     private ?string $value = null;
 
     public function getItem(): FeedItem { return $this->item; }

@@ -13,22 +13,28 @@ use PhpList\Core\Domain\Subscription\Repository\SubscriberRepository;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mime\MimeTypes;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AttachmentDownloadService
 {
     public function __construct(
         private readonly SubscriberRepository $subscriberRepository,
-        #[Autowire('%phplist.attachment_repository_path%')] private readonly string $attachmentRepositoryPath = '/tmp',
+        private readonly TranslatorInterface $translator,
+        private readonly AttachmentDownloadTokenService $tokenService,
+        #[Autowire('%messaging.attachment.repository_path%')]
+        private readonly string $attachmentRepositoryPath = '/tmp',
     ) {
     }
 
     public function getDownloadable(Attachment $attachment, string $uid): DownloadableAttachment
     {
-        $this->validateUid($uid);
+        $this->validateUid($attachment, $uid);
 
         $original = $attachment->getFilename();
         if ($original === null || $original === '') {
-            throw new AttachmentFileNotFoundException('Attachment has no filename.');
+            throw new AttachmentFileNotFoundException(
+                $this->translator->trans('Attachment has no filename.')
+            );
         }
         $filename = basename($original);
         $filePath = $this->validateFilePath($filename, $original);
@@ -51,14 +57,27 @@ class AttachmentDownloadService
         );
     }
 
-    private function validateUid(string $uid): void
+    /**
+     * Only signed tokens (see AttachmentDownloadTokenService) are accepted.
+     *
+     * Intentional compatibility break: links in campaigns sent before signed tokens were introduced carry the raw
+     * subscriber email or the literal `forwarded` as `uid`. They are rejected on purpose, because accepting them
+     * would let anyone who knows an email address (or guesses `forwarded`) download the attachment.
+     *
+     * @throws SubscriberNotFoundException
+     */
+    private function validateUid(Attachment $attachment, string $uid): void
     {
-        if ($uid === Attachment::FORWARD) {
+        $scope = $this->tokenService->verify((int) $attachment->getId(), $uid);
+        if ($scope === null) {
+            throw new SubscriberNotFoundException();
+        }
+
+        if ($this->tokenService->isForwardScope($scope)) {
             return;
         }
 
-        $subscriber = $this->subscriberRepository->findOneByEmail($uid);
-        if ($subscriber === null) {
+        if ($this->subscriberRepository->findOneByUniqueId($scope) === null) {
             throw new SubscriberNotFoundException();
         }
     }
@@ -66,7 +85,9 @@ class AttachmentDownloadService
     private function validateFilePath(string $filename, ?string $original): string
     {
         if ($filename === '' || $filename !== $original) {
-            throw new AttachmentFileNotFoundException('Invalid attachment filename: ' . $original);
+            throw new AttachmentFileNotFoundException(
+                $this->translator->trans('Invalid attachment filename: %filename%', ['%filename%' => $original])
+            );
         }
 
         $baseDir = realpath($this->attachmentRepositoryPath);
@@ -82,7 +103,9 @@ class AttachmentDownloadService
             !is_file($realPath) ||
             !is_readable($realPath)
         ) {
-            throw new AttachmentFileNotFoundException('Attachment file not available');
+            throw new AttachmentFileNotFoundException(
+                $this->translator->trans('Attachment file not available')
+            );
         }
 
         return $filePath;

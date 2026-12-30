@@ -13,6 +13,7 @@ namespace Symfony\Component\Serializer\Encoder;
 
 use Symfony\Component\Serializer\Exception\BadMethodCallException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Serializer\SerializerAwareInterface;
 use Symfony\Component\Serializer\SerializerAwareTrait;
 
@@ -106,6 +107,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             throw new NotEncodableValueException('Invalid XML data, it cannot be empty.');
         }
 
+        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
+        if (!\in_array(\XML_DOCUMENT_TYPE_NODE, $decoderIgnoredNodeTypes, true) && self::hasDocumentType($data)) {
+            throw new NotEncodableValueException('Document types are not allowed.');
+        }
+
         $internalErrors = libxml_use_internal_errors(true);
         libxml_clear_errors();
 
@@ -121,7 +127,6 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         $rootNode = null;
-        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
         foreach ($dom->childNodes as $child) {
             if (\in_array($child->nodeType, $decoderIgnoredNodeTypes, true)) {
                 continue;
@@ -134,7 +139,9 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             }
         }
 
-        // todo: throw an exception if the root node name is not correctly configured (bc)
+        if (!$rootNode) {
+            throw new NotEncodableValueException('Invalid XML data, it does not contain a root node.');
+        }
 
         if ($rootNode->hasChildNodes()) {
             $data = $this->parseXml($rootNode, $context);
@@ -207,6 +214,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     final protected function appendComment(\DOMNode $node, string $data): bool
     {
+        // comments are written as is: "-->" would end the comment and turn what follows into markup
+        if (str_contains($data, '--') || str_ends_with($data, '-')) {
+            throw new NotEncodableValueException('An XML comment cannot contain "--" nor end with "-".');
+        }
+
         $node->appendChild($node->ownerDocument->createComment($data));
 
         return true;
@@ -231,7 +243,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
         $value = $this->parseXmlValue($node, $context);
 
-        if (!\count($data)) {
+        if (!$data) {
             return $value;
         }
 
@@ -308,7 +320,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             $val = $this->parseXml($subnode, $context);
 
             if ('item' === $subnode->nodeName && isset($val['@key'])) {
-                $value[$val['@key']] = $val['#'] ?? $val;
+                $value[$val['@key']] = 2 === \count($val) && isset($val['#']) ? $val['#'] : $val;
             } else {
                 $value[$subnode->nodeName][] = $val;
             }
@@ -326,6 +338,18 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     private function addXmlNamespaces(array $data, \DOMNode $node, \DOMDocument $document): array
     {
+        if (\extension_loaded('simplexml')) {
+            // the "namespace::*" XPath query takes quadratic time in the number of declarations
+            foreach (array_reverse(simplexml_import_dom($node)->getDocNamespaces(false, false), true) as $prefix => $uri) {
+                // older versions of libxml keep "&" as "&#38;" in namespace URIs
+                $data['' === $prefix ? '@xmlns' : '@xmlns:'.$prefix] = '' === $uri ? null : str_replace('&#38;', '&', $uri);
+            }
+
+            unset($data['@xmlns:xml']);
+
+            return $data;
+        }
+
         $xpath = new \DOMXPath($document);
 
         foreach ($xpath->query('namespace::*', $node) as $nsNode) {
@@ -410,7 +434,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             return $this->appendNode($parentNode, $data, $format, $context, 'data');
         }
 
-        throw new NotEncodableValueException('An unexpected value could not be serialized: '.(!\is_resource($data) ? var_export($data, true) : \sprintf('%s resource', get_resource_type($data))));
+        throw new NotEncodableValueException('An unexpected value could not be serialized: '.(!\is_resource($data) ? var_export($data, true) : get_resource_type($data).' resource'));
     }
 
     /**
@@ -452,7 +476,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         } elseif ($val instanceof \SimpleXMLElement) {
             $child = $node->ownerDocument->importNode(dom_import_simplexml($val), true);
             $node->appendChild($child);
-        } elseif ($val instanceof \Traversable) {
+        } elseif ($val instanceof \Traversable && (!$this->serializer instanceof NormalizerInterface || !$this->serializer->supportsNormalization($val, $format))) {
             $this->buildXml($node, $val, $format, $context);
         } elseif ($val instanceof \DOMNode) {
             $child = $node->ownerDocument->importNode($val, true);
@@ -474,6 +498,52 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         return true;
+    }
+
+    /**
+     * Tells whether libxml could parse a document type in the document, since it processes its internal subset before it can be refused.
+     */
+    private static function hasDocumentType(string $data): bool
+    {
+        // in UTF-16 and UCS-4, ASCII characters become single bytes once NUL bytes are removed, and some decoders skip byte order marks anywhere
+        $text = ($wide = str_contains($data, "\0")) ? str_replace(["\0", "\xFE", "\xFF"], '', $data) : $data;
+        $text = preg_replace('/^(?:\xEF\xBB\xBF|\xFE\xFF|\xFF\xFE)/', '', $text);
+
+        if (!preg_match('/^[ \t\r\n]*+</', $text)) {
+            return str_starts_with($text, "\x4C\x6F\xA7\x94"); // EBCDIC
+        }
+
+        $offset = 0;
+        $factor = 1;
+        if (preg_match('/^<\?xml[ \t\r\n]/', $text)) {
+            // libxml also reads the encoding of declarations that it reports as malformed
+            if (!preg_match('/^<\?xml[ \t\r\n]++version[ \t\r\n]*+=[ \t\r\n]*+(["\'])1\.\d++\1(?:[ \t\r\n]++encoding[ \t\r\n]*+=[ \t\r\n]*+(["\'])([A-Za-z][A-Za-z0-9._-]*+)\2)?(?:[ \t\r\n]*+standalone[ \t\r\n]*+=[ \t\r\n]*+(["\'])(?:yes|no)\4)?[ \t\r\n]*+\?>/', $text, $m)) {
+                return true;
+            }
+            $offset = \strlen($m[0]);
+
+            if ('' !== ($m[3] ?? '') && !preg_match('/^(?:utf-?(?:8|16(?:[bl]e)?)|(?:us-)?ascii|iso-8859-\d++|windows-125\d)$/i', $m[3])) {
+                // libxml reads what follows the declaration with the declared encoding
+                if ($wide || !\function_exists('iconv') || false === $decoded = @iconv($m[3], 'UTF-8', $text)) {
+                    return true;
+                }
+                $text .= "\n".$decoded;
+                $wide = true;
+            }
+
+            if (!preg_match('/^(?:utf-?8|(?:us-)?ascii)?$/i', $m[3] ?? '')) {
+                // libxml applies its limits to the decoded content, where a byte of the document can take three
+                $factor = 3;
+            }
+        }
+
+        if (!str_contains($text, '<!DOCTYPE')) {
+            return false;
+        }
+
+        // a document type can only follow the XML declaration, comments, processing instructions and white space;
+        // libxml gives up the ones that exceed its limits and reads their content as markup, hence the limit on their length
+        return $wide || !preg_match('/\G(?:[ \t\r\n]++|<!--(?:[^-\0-\x08\x0B\x0C\x0E-\x1F]++|-[^-\0-\x08\x0B\x0C\x0E-\x1F])*+-->|<\?(?![xX][mM][lL][ \t\r\n?])[A-Za-z_:\x80-\xFF][\w.:\x80-\xFF-]*+(?:[ \t\r\n](?:[^?\0-\x08\x0B\x0C\x0E-\x1F]++|\?(?!>))*+)?\?>)*+<[A-Za-z_:\x80-\xFF]/', $text, $m, 0, $offset) || 50000 < $factor * \strlen($m[0]);
     }
 
     /**

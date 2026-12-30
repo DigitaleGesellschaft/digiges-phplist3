@@ -11,7 +11,7 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
     schema: 'LocalPartsStats',
     properties: [
         new OA\Property(
-            property: 'local_parts',
+            property: 'items',
             type: 'array',
             items: new OA\Items(
                 properties: [
@@ -30,9 +30,9 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 class TopLocalPartsNormalizer implements NormalizerInterface
 {
     /**
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
-    public function normalize(mixed $object, string $format = null, array $context = []): array
+    public function normalize(mixed $object, ?string $format = null, array $context = []): array
     {
         if (!is_array($object)) {
             return [];
@@ -48,16 +48,26 @@ class TopLocalPartsNormalizer implements NormalizerInterface
         }
 
         return [
-            'local_parts' => $localParts,
+            'items' => $localParts,
             'total' => $object['total'] ?? 0,
         ];
     }
 
     /**
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
-    public function supportsNormalization(mixed $data, string $format = null, array $context = []): bool
+    public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
         return is_array($data) && isset($context['top_local_parts']);
+    }
+
+    /**
+     * Support depends on the serialization context, so the result must not be cached by the serializer.
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+     */
+    public function getSupportedTypes(?string $format): array
+    {
+        return ['*' => false];
     }
 }

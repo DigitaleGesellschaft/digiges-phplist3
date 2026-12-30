@@ -51,14 +51,18 @@
     },
     "require": {
         "php": "^8.1",
-        "phplist/core": "dev-dev",
+        "phplist/core": "dev-php8.1",
         "symfony/twig-bundle": "^6.4",
         "symfony/webpack-encore-bundle": "^2.2",
         "symfony/security-bundle": "^6.4",
         "tatevikgr/rest-api-client": "dev-main",
         "phplist/phplist-lan-texts": "^2021.05",
         "psr/simple-cache": "^3.0",
-        "ext-fileinfo": "*"
+        "ext-fileinfo": "*",
+        "elasticsearch/elasticsearch": "^8.9",
+        "ext-libxml": "*",
+        "ext-simplexml": "*",
+        "ext-intl": "*"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.5",
@@ -66,7 +70,7 @@
         "squizlabs/php_codesniffer": "^3.5.8",
         "phpstan/phpstan": "^1.10",
         "nette/caching": "^3.1.0",
-        "nikic/php-parser": "^v4.10.4",
+        "nikic/php-parser": "^5.1",
         "phpmd/phpmd": "^2.9.1",
         "symfony/process": "^6.4",
         "symfony/panther": "*",
@@ -129,6 +133,15 @@
                     "resource": "@PhpListFrontendBundle/Controller/",
                     "type": "attribute",
                     "prefix": "/"
+                }
+            },
+            "configuration": {
+                "framework": {
+                    "exceptions": {
+                        "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException": {
+                            "log_level": "info"
+                        }
+                    }
                 }
             }
         }

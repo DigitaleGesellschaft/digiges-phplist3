@@ -19,7 +19,7 @@ class ExternalImageService
         private readonly string $tempDir,
         private readonly int $externalImageMaxAge,
         private readonly int $externalImageMaxSize,
-        #[Autowire('%phplist.verify_ssl%')] private readonly bool $verifySsl = true,
+        #[Autowire('%app.verify_ssl%')] private readonly bool $verifySsl = true,
         private readonly ?int $externalImageTimeout = 30,
     ) {
         $this->externalCacheDir = $this->tempDir . '/external_cache';
@@ -91,7 +91,7 @@ class ExternalImageService
             if ($cacheFile === false) {
                 break;
             }
-            // todo: make sure that this is what we need
+            // skip hidden files and the . and .. entries, as phplist3 does
             if (!str_starts_with($cacheFile, '.')) {
                 // phpcs:ignore Generic.PHP.NoSilencedErrors
                 $cfmt = @filemtime($this->externalCacheDir . '/' . $cacheFile);
@@ -121,7 +121,7 @@ class ExternalImageService
 
         if ($cURLHandle !== false) {
             curl_setopt($cURLHandle, CURLOPT_HTTPGET, true);
-            curl_setopt($cURLHandle, CURLOPT_HEADER, 0);
+            curl_setopt($cURLHandle, CURLOPT_HEADER, false);
             curl_setopt($cURLHandle, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($cURLHandle, CURLOPT_TIMEOUT, $this->externalImageTimeout);
             curl_setopt($cURLHandle, CURLOPT_FOLLOWLOCATION, true);

@@ -58,18 +58,48 @@ class ConfigProvider
         if (in_array($key, $this->booleanValues)) {
             throw new InvalidArgumentException('Key is a boolean value, use isEnabled instead');
         }
-        $cacheKey = 'cfg:' . $key->value;
+        $cacheKey = $this->cacheKey($key->value);
         $value = $this->cache->get($cacheKey);
         if ($value === null) {
             $value = $this->configRepository->findValueByItem($key->value);
             $this->cache->set($cacheKey, $value, $this->ttlSeconds);
         }
 
-        if ($value !== null) {
+        if ($value === null && $this->defaultConfigs->has($key)) {
+            $value = (string) $this->defaultConfigs->get($key)['value'];
+        }
+
+        return $value === null ? null : $this->replaceBuiltInPlaceholders($value, $key);
+    }
+
+    private function replaceBuiltInPlaceholders(string $value, ConfigOption $key): string
+    {
+        if ($key === ConfigOption::Website || $key === ConfigOption::Domain) {
             return $value;
         }
 
-        return $this->defaultConfigs->has($key) ? (string) $this->defaultConfigs->get($key)['value'] : null;
+        if (stripos($value, '[WEBSITE]') !== false) {
+            $value = str_ireplace('[WEBSITE]', $this->getValue(ConfigOption::Website) ?? '', $value);
+        }
+        if (stripos($value, '[DOMAIN]') !== false) {
+            $value = str_ireplace('[DOMAIN]', $this->getValue(ConfigOption::Domain) ?? '', $value);
+        }
+
+        return $value;
+    }
+
+    /**
+     * PSR-6/PSR-16 reserve the characters {}()/\@: in cache keys, but config keys may contain them
+     * (e.g. "subscribemessage:1"). Such keys are hashed under a distinct prefix so they never collide
+     * with another config key (e.g. "subscribemessage.1").
+     */
+    private function cacheKey(string $configKey): string
+    {
+        if (preg_match('/[{}()\/\\\\@:]/', $configKey) === 1) {
+            return 'cfg-' . hash('sha256', $configKey);
+        }
+
+        return 'cfg.' . $configKey;
     }
 
     public function getValueWithNamespace(ConfigOption|string $key): ?string
@@ -79,7 +109,7 @@ class ConfigProvider
             $keyValue = $key->value;
         } else {
             $keyValue = $key;
-            $cacheKey = 'cfg:' . $keyValue;
+            $cacheKey = $this->cacheKey($keyValue);
             $full = $this->cache->get($cacheKey);
             if ($full === null) {
                 $full = $this->configRepository->findValueByItem($keyValue);

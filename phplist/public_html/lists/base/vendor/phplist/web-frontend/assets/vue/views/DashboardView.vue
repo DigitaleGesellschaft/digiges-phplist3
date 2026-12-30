@@ -4,31 +4,36 @@
 
     <!-- Main content -->
     <div class="w-full">
-      <div
-        v-if="dashboardError"
-        class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"
-        role="alert"
-      >
-        {{ dashboardError }}
-      </div>
-
       <!-- KPI Cards -->
-      <KpiGrid />
+      <KpiGrid
+        :summary="summary"
+        :loading="summaryLoading"
+        :error="summaryErrorText"
+      />
 
-      <!-- Chart + Overview -->
-      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <div class="w-full lg:col-span-2">
-          <PerformanceChartCard :chart="chart" class="h-full" />
-        </div>
-        <div class="w-full lg:col-span-1">
-          <QuickActionsCard class="h-full" />
-        </div>
+      <!-- Quick actions + help -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <QuickActionsCard class="h-full" />
+        <HelpCard class="h-full" />
+      </section>
+
+      <!-- Community news -->
+      <section class="mb-6">
+        <CommunityNewsCard
+          :items="newsItems"
+          :loading="newsLoading"
+          :error="newsErrorText"
+        />
       </section>
 
       <!-- Recent items list -->
       <section class="grid grid-cols-1 gap-6">
         <div class="w-full">
-          <RecentCampaignsCard :rows="recentCampaigns" />
+          <RecentCampaignsCard
+            :rows="recentCampaigns"
+            :loading="recentCampaignsLoading"
+            :error="recentCampaignsErrorText"
+          />
         </div>
       </section>
     </div>
@@ -36,37 +41,43 @@
 </template>
 
 <script setup>
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AdminLayout from '../layouts/AdminLayout.vue'
 import KpiGrid from '../components/dashboard/KpiGrid.vue'
-import PerformanceChartCard from '../components/dashboard/PerformanceChartCard.vue'
 import QuickActionsCard from '../components/dashboard/QuickActionsCard.vue'
 import RecentCampaignsCard from '../components/dashboard/RecentCampaignsCard.vue'
+import HelpCard from '../components/dashboard/HelpCard.vue'
+import CommunityNewsCard from '../components/dashboard/CommunityNewsCard.vue'
+import { useDashboardData } from '../composables/useDashboardData'
+import { useCommunityNews } from '../composables/useCommunityNews'
 
-const appElement = document.getElementById('vue-app')
+const { t } = useI18n()
 
-const parseDashboardStats = () => {
-  const raw = appElement?.dataset.dashboardStats
-  if (!raw) {
-    return {}
-  }
+const {
+  summary,
+  summaryLoading,
+  summaryError,
+  recentCampaigns,
+  recentCampaignsLoading,
+  recentCampaignsError,
+  load,
+} = useDashboardData()
 
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return {}
-  }
-}
+const {
+  items: newsItems,
+  loading: newsLoading,
+  error: newsError,
+  load: loadNews,
+} = useCommunityNews()
 
-const dashboardStats = parseDashboardStats()
-const dashboardError = appElement?.dataset.dashboardError || ''
+// The composables keep a plain English message; show it translated.
+const summaryErrorText = computed(() => (summaryError.value ? t('dashboard.errors.summary') : ''))
+const newsErrorText = computed(() => (newsError.value ? t('dashboard.errors.news') : ''))
+const recentCampaignsErrorText = computed(() => (recentCampaignsError.value ? t('dashboard.errors.recent_campaigns') : ''))
 
-const chart = dashboardStats.chart || {
-  labels: [],
-  series: [
-    { name: 'Opens', data: [] },
-    { name: 'Clicks', data: [] },
-  ],
-}
-
-const recentCampaigns = dashboardStats.recent_campaigns || []
+onMounted(() => {
+  load()
+  loadNews()
+})
 </script>

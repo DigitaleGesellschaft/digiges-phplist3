@@ -36,13 +36,19 @@ use Symfony\Component\Form\Guess\Guess;
 use Symfony\Component\Form\Guess\TypeGuess;
 use Symfony\Component\Form\Guess\ValueGuess;
 
+if (!interface_exists(FormTypeGuesserInterface::class)) {
+    throw new \LogicException('You cannot use the "Symfony\Bridge\Doctrine\Form\DoctrineOrmTypeGuesser" class as the "symfony/form" package is not installed. Try running "composer require symfony/form".');
+}
+
 class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
 {
+    protected $registry;
+
     private array $cache = [];
 
-    public function __construct(
-        protected ManagerRegistry $registry,
-    ) {
+    public function __construct(ManagerRegistry $registry)
+    {
+        $this->registry = $registry;
     }
 
     public function guessType(string $class, string $property): ?TypeGuess
@@ -161,7 +167,7 @@ class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
      *
      * @return array{0:ClassMetadata<T>, 1:string}|null
      */
-    protected function getMetadata(string $class): ?array
+    protected function getMetadata(string $class)
     {
         // normalize class name
         $class = self::getRealClass(ltrim($class, '\\'));

@@ -11,9 +11,9 @@
 
 namespace Symfony\Component\HttpClient;
 
+use Symfony\Component\HttpClient\Internal\OutgoingRequest;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\HttpCache\HttpCache;
 use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Component\HttpKernel\HttpClientKernel;
@@ -38,6 +38,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
     private HttpClientInterface $client;
     private HttpCache $cache;
     private array $defaultOptions = self::OPTIONS_DEFAULTS;
+    private array $configuredOptions = [];
 
     public function __construct(HttpClientInterface $client, StoreInterface $store, array $defaultOptions = [])
     {
@@ -62,20 +63,47 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
         if ($defaultOptions) {
             [, $this->defaultOptions] = self::prepareRequest(null, null, $defaultOptions, $this->defaultOptions);
+            $this->configuredOptions = self::mergeDefaultOptions($defaultOptions, [], true);
         }
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    public function withOptions(array $options): static
+    {
+        $clone = clone $this;
+        $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions);
+        $clone->configuredOptions = self::mergeDefaultOptions($options, $this->configuredOptions, true);
+
+        return $clone;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
+        $givenOptions = $options;
         [$url, $options] = $this->prepareRequest($method, $url, $options, $this->defaultOptions, true);
         $url = implode('', $url);
 
-        if (!empty($options['body']) || !empty($options['extra']['no_cache']) || !\in_array($method, ['GET', 'HEAD', 'OPTIONS'])) {
-            return $this->client->request($method, $url, $options);
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
         }
 
-        $request = Request::create($url, $method);
-        $request->attributes->set('http_client_options', $options);
+        // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
+        $forwardedOptions = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true]);
+
+        if (!empty($options['body']) || !empty($options['extra']['no_cache']) || !\in_array($method, ['GET', 'HEAD', 'OPTIONS'])) {
+            return $this->client->request($method, $url, $forwardedOptions);
+        }
+
+        $request = OutgoingRequest::create($url, $method);
+        $request->attributes->set('http_client_options', $forwardedOptions);
 
         foreach ($options['normalized_headers'] as $name => $values) {
             if ('cookie' !== $name) {
@@ -136,7 +164,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
         return new ResponseStream((function () use ($mockResponses, $clientResponses, $timeout) {
             yield from MockResponse::stream($mockResponses, $timeout);
-            yield $this->client->stream($clientResponses, $timeout);
+            yield from $this->client->stream($clientResponses, $timeout);
         })());
     }
 

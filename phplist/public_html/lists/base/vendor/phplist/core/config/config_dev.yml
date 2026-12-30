@@ -5,7 +5,7 @@ framework:
     router:
         resource: '%kernel.project_dir%/config/routing_dev.yml'
         strict_requirements: true
-    profiler: { only_exceptions: false }
+    profiler: { only_exceptions: false, collect_serializer_data: true }
 
 monolog:
     handlers:
@@ -18,8 +18,8 @@ monolog:
         # graylog:
         #     type: gelf
         #     publisher:
-        #         hostname: '%app.config.graylog_host%'
-        #         port: '%app.config.graylog_port%'
+        #         hostname: '%graylog.host%'
+        #         port: '%graylog.port%'
         #     level: debug
         #     channels: ['!event']
         console:

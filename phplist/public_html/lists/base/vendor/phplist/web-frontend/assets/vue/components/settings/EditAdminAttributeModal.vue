@@ -1,30 +1,17 @@
 <template>
-  <Teleport to="body">
-    <div
-        v-if="isOpen && attribute"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-    >
-      <div class="w-full max-w-lg rounded-xl bg-white dark:bg-slate-800 shadow-xl">
-        <div class="border-b border-slate-200 dark:border-slate-700 px-6 py-4 flex justify-between items-center">
-          <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Edit Attribute
-          </h2>
-
-          <button
-              class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-              @click="$emit('close')"
-          >
-            ✕
-          </button>
-        </div>
-
+  <BaseModal
+      :is-open="isOpen && !!attribute"
+      :title="t('settings.admin_attributes.edit_title')"
+      max-width="lg"
+      @close="$emit('close')"
+  >
         <form
             class="p-6 space-y-5"
             @submit.prevent="submit"
         >
           <div>
             <label class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Name
+              {{ t('settings.attributes.name') }}
             </label>
 
             <input
@@ -36,15 +23,15 @@
 
           <div>
             <label class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Type
+              {{ t('settings.attributes.type') }}
             </label>
 
             <select
                 v-model="form.type"
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2"
             >
-              <option value="textline">String</option>
-              <option value="hidden">Hidden</option>
+              <option value="textline">{{ t('settings.attribute_types.textline') }}</option>
+              <option value="hidden">{{ t('settings.attribute_types.hidden') }}</option>
             </select>
           </div>
 
@@ -55,7 +42,7 @@
             >
 
             <span class="text-sm text-slate-700 dark:text-slate-200">
-              Required
+              {{ t('settings.attributes.required') }}
             </span>
           </label>
 
@@ -72,25 +59,27 @@
                 class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
                 @click="$emit('close')"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </button>
 
             <button
                 class="px-4 py-2 rounded-lg bg-ext-wf1 text-white"
                 :disabled="saving"
             >
-              {{ saving ? 'Saving...' : 'Save' }}
+              {{ saving ? t('common.saving') : t('common.save') }}
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  </Teleport>
+  </BaseModal>
 </template>
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import BaseModal from '../base/BaseModal.vue'
 import { adminAttributeClient } from '../../api'
+
+const { t } = useI18n()
 
 const props = defineProps({
   isOpen: Boolean,
@@ -140,7 +129,7 @@ const submit = async () => {
 
     emit('updated')
   } catch (e) {
-    error.value = e?.message || 'Unable to update attribute.'
+    error.value = e?.message || t('settings.attributes.errors.update_failed')
   } finally {
     saving.value = false
   }

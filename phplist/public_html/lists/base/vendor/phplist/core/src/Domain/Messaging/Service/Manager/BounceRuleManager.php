@@ -99,8 +99,14 @@ class BounceRuleManager
         $this->repository->save($rule);
     }
 
-    public function linkRuleToBounce(BounceRegex $rule, Bounce $bounce): BounceregexBounce
+    public function linkRuleToBounce(BounceRegex $rule, Bounce $bounce): BounceRegexBounce
     {
+        // (regex, bounce) is the primary key: processing the same pair again must reuse the row, not insert it twice
+        $existing = $this->bounceRelationRepository->findRelation($rule, $bounce);
+        if ($existing instanceof BounceRegexBounce) {
+            return $existing;
+        }
+
         $relation = new BounceRegexBounce($rule->getId(), $bounce->getId());
         $this->bounceRelationRepository->save($relation);
 
