@@ -22,9 +22,11 @@ services:
     autowire: true
     autoconfigure: true
 
-  PhpList\Core\Bounce\Service\BounceActionResolver:
+  PhpList\Core\Domain\Messaging\Service\BounceActionResolver:
     arguments:
       - !tagged_iterator { tag: 'phplist.bounce_action_handler' }
 
   PhpList\Core\Domain\Configuration\Service\Placeholder\:
     resource: '../../src/Domain/Configuration/Service/Placeholder/*'
+
+  PhpList\Core\Domain\Subscription\Service\Resolver\SubscriberLocaleResolver: ~

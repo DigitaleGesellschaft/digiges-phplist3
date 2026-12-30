@@ -1,121 +1,86 @@
 <template>
   <div class="space-y-6">
-    <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-      <div class="p-5 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Bounces</h3>
+    <div class="bg-slate-200 dark:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-300 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">{{ t('bounces.title') }}</h3>
         <div class="flex items-center gap-2">
-          <label class="text-sm text-slate-600 dark:text-slate-300" for="bounce-status-filter">Status</label>
+          <label class="text-sm text-slate-600 dark:text-slate-350" for="bounce-status-filter">{{ t('bounces.table.status') }}</label>
           <select
             id="bounce-status-filter"
             v-model="statusFilter"
             class="px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none"
             :disabled="isLoading"
           >
-            <option value="identified">Processed</option>
-            <option value="unidentified">Unidentified</option>
+            <option value="identified">{{ t('bounces.overview.processed') }}</option>
+            <option value="unidentified">{{ t('bounces.overview.unidentified') }}</option>
           </select>
         </div>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm hidden md:table">
-          <thead class="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 font-medium">
-            <tr>
-              <th class="px-6 py-4">ID</th>
-              <th class="px-6 py-4">Date</th>
-              <th class="px-6 py-4">Subscriber</th>
-              <th class="px-6 py-4">Campaign</th>
-              <th class="px-6 py-4">Status</th>
-              <th class="px-6 py-4">Comment</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
-            <tr v-if="isLoading">
-              <td colspan="6" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">Loading bounces...</td>
-            </tr>
-            <tr v-else-if="errorMessage">
-              <td colspan="6" class="px-6 py-8 text-center text-red-600 dark:text-red-400">{{ errorMessage }}</td>
-            </tr>
-            <tr v-else-if="paginatedBounces.length === 0">
-              <td colspan="6" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">No bounces found.</td>
-            </tr>
-            <tr
-              v-for="bounce in paginatedBounces"
-              :key="bounce.id"
-              class="hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              <td class="px-6 py-4 text-slate-700 dark:text-slate-200 font-mono">#{{ bounce.id }}</td>
-              <td class="px-6 py-4 text-slate-600 dark:text-slate-300">{{ bounce.formattedDate }}</td>
-              <td class="px-6 py-4 text-slate-900 dark:text-slate-100 font-medium">{{ bounce.email }}</td>
-              <td class="px-6 py-4 text-slate-700 dark:text-slate-200">{{ bounce.subject }}</td>
-              <td class="px-6 py-4">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium capitalize" :class="bounce.statusClass">
-                  {{ bounce.status }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-slate-600 dark:text-slate-300">{{ bounce.comment }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <BaseDataTable
+          :items="paginatedBounces"
+          :is-loading="isLoading"
+          :load-error="errorMessage"
+          :loading-message="t('bounces.overview.loading')"
+          :empty-message="t('bounces.overview.empty')"
+          :colspan="6"
+      >
+        <template #head>
+          <th class="px-6 py-4">{{ t('bounces.table.id') }}</th>
+          <th class="px-6 py-4">{{ t('bounces.table.date') }}</th>
+          <th class="px-6 py-4">{{ t('bounces.table.subscriber') }}</th>
+          <th class="px-6 py-4">{{ t('bounces.table.campaign') }}</th>
+          <th class="px-6 py-4">{{ t('bounces.table.status') }}</th>
+          <th class="px-6 py-4">{{ t('bounces.table.comment') }}</th>
+        </template>
 
-        <div class="block md:hidden divide-y divide-slate-100 dark:divide-slate-700">
-          <div
-            v-if="isLoading"
-            class="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm"
-          >
-            Loading bounces...
-          </div>
-          <div
-            v-else-if="errorMessage"
-            class="px-4 py-8 text-center text-red-600 dark:text-red-400 text-sm"
-          >
-            {{ errorMessage }}
-          </div>
-          <div
-            v-else-if="paginatedBounces.length === 0"
-            class="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm"
-          >
-            No bounces found.
-          </div>
-          <div
-            v-for="bounce in paginatedBounces"
-            :key="`mobile-${bounce.id}`"
-            class="p-4 space-y-2.5"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-semibold text-slate-900 dark:text-slate-100">#{{ bounce.id }}</p>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium capitalize" :class="bounce.statusClass">
-                {{ bounce.status }}
-              </span>
-            </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">{{ bounce.formattedDate }}</p>
-            <p class="text-sm font-medium text-slate-800 dark:text-slate-100">{{ bounce.email }}</p>
-            <p class="text-sm text-slate-700 dark:text-slate-200">{{ bounce.subject }}</p>
-            <p class="text-xs text-slate-600 dark:text-slate-300">{{ bounce.comment }}</p>
-          </div>
-        </div>
-      </div>
+        <template #row="{ item: bounce }">
+          <td class="px-6 py-4 text-slate-700 dark:text-slate-200 font-mono">#{{ bounce.id }}</td>
+          <td class="px-6 py-4 text-slate-600 dark:text-slate-350">{{ bounce.formattedDate }}</td>
+          <td class="px-6 py-4 text-slate-900 dark:text-slate-100 font-medium">{{ bounce.email }}</td>
+          <td class="px-6 py-4 text-slate-700 dark:text-slate-200">{{ bounce.subject }}</td>
+          <td class="px-6 py-4">
+            <BaseBadge class="capitalize" :variant="bounce.statusVariant">
+              {{ bounce.status }}
+            </BaseBadge>
+          </td>
+          <td class="px-6 py-4 text-slate-600 dark:text-slate-350">{{ bounce.comment }}</td>
+        </template>
 
-      <div class="p-4 sm:p-6 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
+        <template #card="{ item: bounce }">
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-semibold text-slate-900 dark:text-slate-100">#{{ bounce.id }}</p>
+            <BaseBadge class="capitalize" :variant="bounce.statusVariant">
+              {{ bounce.status }}
+            </BaseBadge>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-350">{{ bounce.formattedDate }}</p>
+          <p class="text-sm font-medium text-slate-800 dark:text-slate-100">{{ bounce.email }}</p>
+          <p class="text-sm text-slate-700 dark:text-slate-200">{{ bounce.subject }}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-350">{{ bounce.comment }}</p>
+        </template>
+      </BaseDataTable>
+
+      <div class="p-4 sm:p-6 border-t border-slate-300 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-500 dark:text-slate-350">
         <div class="text-center sm:text-left">
-          Page <span class="font-medium text-slate-900 dark:text-slate-100">{{ currentPage }}</span>
+          {{ t('bounces.overview.page', { page: currentPage }) }}
         </div>
         <div class="flex gap-2 w-full sm:w-auto">
           <button
             type="button"
-            class="flex-1 sm:flex-none px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            class="flex-1 sm:flex-none px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
             :disabled="!canGoPrevious"
             @click="previousPage"
           >
-            Previous
+            {{ t('common.previous') }}
           </button>
           <button
             type="button"
-            class="flex-1 sm:flex-none px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            class="flex-1 sm:flex-none px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
             :disabled="!canGoNext"
             @click="nextPage"
           >
-            Next
+            {{ t('common.next') }}
           </button>
         </div>
       </div>
@@ -125,7 +90,12 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { bouncesClient } from '../../api'
+import BaseBadge from '../base/BaseBadge.vue'
+import BaseDataTable from '../base/BaseDataTable.vue'
+
+const { t, locale } = useI18n()
 
 const pageSize = 5
 const currentPage = ref(1)
@@ -138,48 +108,47 @@ const errorMessage = ref('')
 const statusFilter = ref('identified')
 
 const formatDate = (dateValue) => {
-  if (!dateValue) return 'No date'
+  if (!dateValue) return t('bounces.no_date')
 
   const date = new Date(dateValue)
-  if (Number.isNaN(date.getTime())) return 'No date'
+  if (Number.isNaN(date.getTime())) return t('bounces.no_date')
 
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: true,
   }).format(date)
 }
 
-const getStatusClass = (status) => {
+const getStatusVariant = (status) => {
   const normalized = String(status ?? '').toLowerCase()
 
   if (normalized.includes('blacklist')) {
-    return 'bg-purple-100 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400'
+    return 'purple'
   }
 
   if (normalized.includes('retry') || normalized.includes('soft')) {
-    return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'
+    return 'warning'
   }
 
   if (normalized.includes('process')) {
-    return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+    return 'success'
   }
 
-  return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+  return 'neutral'
 }
 
 const normalizedBounces = computed(() =>
     bounces.value.map((item) => ({
       id: item.id,
       formattedDate: formatDate(item.date),
-      email: item.subscriber_email ?? 'Unknown email',
-      subject: item.message_subject ?? 'No subject',
-      comment: item.comment ?? 'No comment',
+      email: item.subscriber_email ?? t('bounces.unknown_email'),
+      subject: item.message_subject ?? t('bounces.no_subject'),
+      comment: item.comment ?? t('bounces.no_comment'),
       status: item.status ?? 'unknown',
-      statusClass: getStatusClass(item.status),
+      statusVariant: getStatusVariant(item.status),
     }))
 )
 
@@ -242,7 +211,7 @@ const loadBounces = async () => {
       return
     }
 
-    errorMessage.value = error?.message ?? 'Failed to load bounces.'
+    errorMessage.value = error?.message ?? t('bounces.overview.load_failed')
     bounces.value = []
     hasMore.value = false
   } finally {

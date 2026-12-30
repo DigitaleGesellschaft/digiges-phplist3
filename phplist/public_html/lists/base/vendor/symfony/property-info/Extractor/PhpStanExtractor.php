@@ -42,7 +42,7 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
     private Lexer $lexer;
     private NameScopeFactory $nameScopeFactory;
 
-    /** @var array<string, array{PhpDocNode|null, int|null, string|null, string|null}> */
+    /** @var array<string, array{PhpDocNode|null, int|null, string|null, string|null, string|null}> */
     private array $docBlocks = [];
     private PhpStanTypeHelper $phpStanTypeHelper;
     private array $mutatorPrefixes;
@@ -83,8 +83,8 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
     public function getTypes(string $class, string $property, array $context = []): ?array
     {
         /** @var PhpDocNode|null $docNode */
-        [$docNode, $source, $prefix, $declaringClass] = $this->getDocBlock($class, $property);
-        $nameScope = $this->nameScopeFactory->create($class, $declaringClass);
+        [$docNode, $source, $prefix, $declaringClass, $selfClass] = $this->getDocBlock($class, $property);
+        $nameScope = $this->nameScopeFactory->create($class, $declaringClass, $selfClass);
         if (null === $docNode) {
             return null;
         }
@@ -103,7 +103,6 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
                 break;
         }
 
-        $parentClass = null;
         $types = [];
         foreach ($docNode->getTagsByName($tag) as $tagDocNode) {
             if ($tagDocNode->value instanceof InvalidTagValueNode) {
@@ -119,24 +118,7 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
             }
 
             foreach ($this->phpStanTypeHelper->getTypes($tagDocNode->value, $nameScope) as $type) {
-                switch ($type->getClassName()) {
-                    case 'self':
-                    case 'static':
-                        $resolvedClass = $class;
-                        break;
-
-                    case 'parent':
-                        if (false !== $resolvedClass = $parentClass ??= get_parent_class($class)) {
-                            break;
-                        }
-                        // no break
-
-                    default:
-                        $types[] = $type;
-                        continue 2;
-                }
-
-                $types[] = new Type(Type::BUILTIN_TYPE_OBJECT, $type->isNullable(), $resolvedClass, $type->isCollection(), $type->getCollectionKeyTypes(), $type->getCollectionValueTypes());
+                $types[] = $type;
             }
         }
 
@@ -153,12 +135,12 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
 
     public function getTypesFromConstructor(string $class, string $property): ?array
     {
-        if (null === $tagDocNode = $this->getDocBlockFromConstructor($class, $property)) {
+        if (![$tagDocNode, $declaringClass, $declaringTrait] = $this->getDocBlockFromConstructor($class, $property)) {
             return $this->getTypes($class, $property);
         }
 
         $types = [];
-        foreach ($this->phpStanTypeHelper->getTypes($tagDocNode, $this->nameScopeFactory->create($class)) as $type) {
+        foreach ($this->phpStanTypeHelper->getTypes($tagDocNode, $this->nameScopeFactory->create($class, $declaringTrait ?? $declaringClass, $declaringClass)) as $type) {
             $types[] = $type;
         }
 
@@ -169,7 +151,10 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
         return $types;
     }
 
-    private function getDocBlockFromConstructor(string $class, string $property): ?ParamTagValueNode
+    /**
+     * @return array{ParamTagValueNode, string, string|null}|null
+     */
+    private function getDocBlockFromConstructor(string $class, string $property): ?array
     {
         try {
             $reflectionClass = new \ReflectionClass($class);
@@ -185,9 +170,11 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
             return null;
         }
 
-        $phpDocNode = $this->getPhpDocNode($rawDocNode);
+        if (!$tagDocNode = $this->filterDocBlockParams($this->getPhpDocNode($rawDocNode), $property)) {
+            return null;
+        }
 
-        return $this->filterDocBlockParams($phpDocNode, $property);
+        return [$tagDocNode, $reflectionConstructor->class, $this->getDeclaringTrait($reflectionConstructor)?->name];
     }
 
     private function filterDocBlockParams(PhpDocNode $docNode, string $allowedParam): ?ParamTagValueNode
@@ -202,7 +189,7 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
     }
 
     /**
-     * @return array{PhpDocNode|null, int|null, string|null, string|null}
+     * @return array{PhpDocNode|null, int|null, string|null, string|null, string|null}
      */
     private function getDocBlock(string $class, string $property): array
     {
@@ -212,25 +199,30 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
             return $this->docBlocks[$propertyHash];
         }
 
+        if (1000 < \count($this->docBlocks)) {
+            // stop memory leak if there are many keys
+            $this->docBlocks = \array_slice($this->docBlocks, 500, null, true);
+        }
+
         $ucFirstProperty = ucfirst($property);
 
-        if ([$docBlock, $source, $declaringClass] = $this->getDocBlockFromProperty($class, $property)) {
-            $data = [$docBlock, $source, null, $declaringClass];
-        } elseif ([$docBlock, $_, $declaringClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::ACCESSOR)) {
-            $data = [$docBlock, self::ACCESSOR, null, $declaringClass];
-        } elseif ([$docBlock, $prefix, $declaringClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::MUTATOR)) {
-            $data = [$docBlock, self::MUTATOR, $prefix, $declaringClass];
+        if ([$docBlock, $source, $declaringClass, $selfClass] = $this->getDocBlockFromProperty($class, $property)) {
+            $data = [$docBlock, $source, null, $declaringClass, $selfClass];
+        } elseif ([$docBlock, $_, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::ACCESSOR)) {
+            $data = [$docBlock, self::ACCESSOR, null, $declaringClass, $selfClass];
+        } elseif ([$docBlock, $prefix, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::MUTATOR)) {
+            $data = [$docBlock, self::MUTATOR, $prefix, $declaringClass, $selfClass];
         } else {
-            $data = [null, null, null, null];
+            $data = [null, null, null, null, null];
         }
 
         return $this->docBlocks[$propertyHash] = $data;
     }
 
     /**
-     * @return array{PhpDocNode, int, string}|null
+     * @return array{PhpDocNode, int, string, string}|null
      */
-    private function getDocBlockFromProperty(string $class, string $property): ?array
+    private function getDocBlockFromProperty(string $class, string $property, ?string $selfClass = null): ?array
     {
         // Use a ReflectionProperty instead of $class to get the parent class if applicable
         try {
@@ -242,8 +234,9 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
         $reflector = $reflectionProperty->getDeclaringClass();
 
         foreach ($reflector->getTraits() as $trait) {
-            if ($trait->hasProperty($property)) {
-                return $this->getDocBlockFromProperty($trait->getName(), $property);
+            // a class can declare a property of its traits again, with another doc comment
+            if ($trait->hasProperty($property) && $trait->getProperty($property)->getDocComment() === $reflectionProperty->getDocComment()) {
+                return $this->getDocBlockFromProperty($trait->getName(), $property, $reflector->isTrait() ? $selfClass : $reflector->getName());
             }
         }
 
@@ -258,7 +251,7 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
 
         // or in the constructor as `@param` for promoted properties
         if (!$phpDocNode && $reflectionProperty->isPromoted()) {
-            $constructor = new \ReflectionMethod($class, '__construct');
+            $constructor = new \ReflectionMethod($reflectionProperty->class, '__construct');
             $rawDocNode = $constructor->getDocComment();
             $phpDocNode = $rawDocNode ? $this->getPhpDocNode($rawDocNode) : null;
             $source = self::MUTATOR;
@@ -268,11 +261,11 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
             return null;
         }
 
-        return [$phpDocNode, $source, $reflectionProperty->class];
+        return [$phpDocNode, $source, $reflectionProperty->class, $reflector->isTrait() ? $selfClass ?? $class : $reflectionProperty->class];
     }
 
     /**
-     * @return array{PhpDocNode, string, string}|null
+     * @return array{PhpDocNode, string, string, string}|null
      */
     private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type): ?array
     {
@@ -320,7 +313,7 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
 
         $phpDocNode = $this->getPhpDocNode($rawDocNode);
 
-        return [$phpDocNode, $prefix, $method->class];
+        return [$phpDocNode, $prefix, $this->getDeclaringTrait($method)->name ?? $method->class, $method->class];
     }
 
     private function getPhpDocNode(string $rawDocNode): PhpDocNode
@@ -330,5 +323,23 @@ final class PhpStanExtractor implements PropertyTypeExtractorInterface, Construc
         $tokens->consumeTokenType(Lexer::TOKEN_END);
 
         return $phpDocNode;
+    }
+
+    /**
+     * Finds the trait where a method is written, since reflection gives the class using the trait as its declaring class.
+     */
+    private function getDeclaringTrait(\ReflectionMethod $method, ?\ReflectionClass $class = null): ?\ReflectionClass
+    {
+        foreach (($class ?? $method->getDeclaringClass())->getTraits() as $trait) {
+            if ($declaringTrait = $this->getDeclaringTrait($method, $trait)) {
+                return $declaringTrait;
+            }
+
+            if ($trait->getFileName() === $method->getFileName() && $trait->getStartLine() <= $method->getStartLine() && $method->getEndLine() <= $trait->getEndLine()) {
+                return $trait;
+            }
+        }
+
+        return null;
     }
 }

@@ -1,223 +1,137 @@
 <template>
-  <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-    <header class="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
-      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Subscribe Pages</h2>
-      <button
-        type="button"
-        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap min-w-max px-4 py-2 bg-ext-wf1 text-white text-xs font-bold rounded-lg hover:bg-ext-wf3 transition-shadow shadow-sm shadow-indigo-500/20 disabled:opacity-60"
-        :disabled="isLoading"
-        @click="handleCreatePage"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 12h14"></path>
-          <path d="M12 5v14"></path>
-        </svg>
-        Add New Subscribe Page
-      </button>
+  <section class="bg-slate-200 dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+    <header class="p-4 sm:p-6 border-b border-slate-300 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ t('public_pages.title') }}</h2>
+      <BaseButton variant="accent" icon="plus" :disabled="isLoading" @click="handleCreatePage">
+        {{ t('public_pages.add') }}
+      </BaseButton>
     </header>
 
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm hidden md:table">
-        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">
-        <tr>
-          <th class="px-6 py-4">ID</th>
-          <th class="px-6 py-4">Title</th>
-          <th class="px-6 py-4">Owner</th>
-          <th class="px-6 py-4">Default</th>
-          <th class="px-6 py-4">Active</th>
-          <th class="px-6 py-4 text-right">Actions</th>
-        </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
-        <template v-for="page in subscribePages" :key="page.id">
-          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-            <td class="px-6 py-4 text-slate-600 dark:text-slate-300">{{ page.id }}</td>
-            <td class="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{{ page.title || `Subscribe page #${page.id}` }}</td>
-            <td class="px-6 py-4 text-slate-700 dark:text-slate-200">{{ page.owner?.loginName || page.owner?.email || 'No owner' }}</td>
-            <td class="px-6 py-4">
-              <label class="inline-flex items-center cursor-pointer">
-                <input
-                  type="radio"
-                  class="w-4 h-4 text-ext-wf1 border-slate-300 dark:border-slate-600 focus:ring-ext-wf2"
-                  :checked="page.isDefault"
-                  :disabled="isRowBusy(page.id)"
-                  @change="handleSetDefault(page)"
-                >
-              </label>
-            </td>
-            <td class="px-6 py-4">
-              <label class="inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-ext-wf1 focus:ring-ext-wf2 accent-ext-wf1"
-                  :checked="page.active"
-                  :disabled="isRowBusy(page.id)"
-                  @change="handleToggleActive(page, $event)"
-                >
-              </label>
-            </td>
-            <td colspan="5" class="px-6 py-3">
-              <div class="flex flex-wrap items-center justify-end gap-2">
-                <button
-                    type="button"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-500/20 dark:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-60"
-                    :disabled="isRowBusy(page.id)"
-                    @click="handlePreview(page)"
-                >
-                  <BaseIcon name="eye" class="w-3.5 h-3.5" />
-                  Preview
-                </button>
+    <BaseDataTable
+        :items="subscribePages"
+        :is-loading="isLoading"
+        :load-error="loadError"
+        :loading-message="t('public_pages.loading')"
+        :empty-message="t('public_pages.empty')"
+        :colspan="6"
+    >
+      <template #head>
+        <th class="px-6 py-4">{{ t('public_pages.table.id') }}</th>
+        <th class="px-6 py-4">{{ t('public_pages.table.title') }}</th>
+        <th class="px-6 py-4">{{ t('public_pages.table.owner') }}</th>
+        <th class="px-6 py-4">{{ t('public_pages.table.default') }}</th>
+        <th class="px-6 py-4">{{ t('public_pages.table.active') }}</th>
+        <th class="px-6 py-4 text-right">{{ t('public_pages.table.actions') }}</th>
+      </template>
 
-                <button
-                    type="button"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-60"
-                    :disabled="isRowBusy(page.id)"
-                    @click="handleEdit(page)"
-                >
-                  <BaseIcon name="edit" class="w-3.5 h-3.5" />
-                  Edit
-                </button>
-
-                <button
-                    type="button"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/20 dark:text-red-400 dark:hover:bg-red-500/10 transition-colors disabled:opacity-60"
-                    :disabled="isRowBusy(page.id)"
-                    @click="handleDelete(page)"
-                >
-                  <BaseIcon name="delete" class="w-3.5 h-3.5" />
-                  Delete
-                </button>
-              </div>
-            </td>
-          </tr>
-        </template>
-
-        <tr v-if="isLoading">
-          <td colspan="6" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
-            Loading subscribe pages...
-          </td>
-        </tr>
-
-        <tr v-else-if="loadError">
-          <td colspan="6" class="px-6 py-8 text-center text-red-600 dark:text-red-400">
-            {{ loadError }}
-          </td>
-        </tr>
-
-        <tr v-else-if="subscribePages.length === 0">
-          <td colspan="6" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
-            No subscribe pages found.
-          </td>
-        </tr>
-        </tbody>
-      </table>
-
-      <div class="block md:hidden divide-y divide-slate-100 dark:divide-slate-700">
-        <article
-          v-for="page in subscribePages"
-          :key="`mobile-${page.id}`"
-          class="p-4 space-y-3"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">#{{ page.id }}</p>
-              <p class="font-semibold text-slate-900 dark:text-slate-100">{{ page.title || `Subscribe page #${page.id}` }}</p>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Owner: {{ page.owner?.loginName || page.owner?.email || 'No owner' }}</p>
-            </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">
-              {{ isRowBusy(page.id) ? 'Updating...' : '' }}
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between gap-3">
-            <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
-              <input
-                type="radio"
-                class="w-4 h-4 text-ext-wf1 border-slate-300 dark:border-slate-600 focus:ring-ext-wf2"
-                :checked="page.isDefault"
-                :disabled="isRowBusy(page.id)"
-                @change="handleSetDefault(page)"
-              >
-              Default
-            </label>
-
-            <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
-              <input
-                type="checkbox"
-                class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-ext-wf1 focus:ring-ext-wf2 accent-ext-wf1"
-                :checked="page.active"
-                :disabled="isRowBusy(page.id)"
-                @change="handleToggleActive(page, $event)"
-              >
-              Active
-            </label>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-500/20 dark:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-60"
+      <template #row="{ item: page }">
+        <td class="px-6 py-4 text-slate-600 dark:text-slate-350">{{ page.id }}</td>
+        <td class="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{{ page.title || t('public_pages.fallback_title', { id: page.id }) }}</td>
+        <td class="px-6 py-4 text-slate-700 dark:text-slate-200">{{ page.owner?.loginName || page.owner?.email || t('public_pages.no_owner') }}</td>
+        <td class="px-6 py-4">
+          <label class="inline-flex items-center cursor-pointer">
+            <input
+              type="radio"
+              class="w-4 h-4 text-ext-wf1 border-slate-300 dark:border-slate-600 focus:ring-ext-wf2"
+              :checked="page.isDefault"
               :disabled="isRowBusy(page.id)"
-              @click="handlePreview(page)"
+              @change="handleSetDefault(page)"
             >
-              <BaseIcon name="eye" class="w-3.5 h-3.5" />
-              Preview
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-60"
+          </label>
+        </td>
+        <td class="px-6 py-4">
+          <label class="inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-ext-wf1 focus:ring-ext-wf2 accent-ext-wf1"
+              :checked="page.active"
               :disabled="isRowBusy(page.id)"
-              @click="handleEdit(page)"
+              @change="handleToggleActive(page, $event)"
             >
-              <BaseIcon name="edit" class="w-3.5 h-3.5" />
-              Edit
-            </button>
+          </label>
+        </td>
+        <td colspan="5" class="px-6 py-3">
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <ActionButton variant="info" icon="eye" :disabled="isRowBusy(page.id)" @click="handlePreview(page)">
+              {{ t('public_pages.preview') }}
+            </ActionButton>
 
-            <button
-              type="button"
-              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/20 dark:text-red-400 dark:hover:bg-red-500/10 transition-colors disabled:opacity-60"
-              :disabled="isRowBusy(page.id)"
-              @click="handleDelete(page)"
-            >
-              <BaseIcon name="delete" class="w-3.5 h-3.5" />
-              Delete
-            </button>
+            <ActionButton icon="edit" :disabled="isRowBusy(page.id)" @click="handleEdit(page)">
+              {{ t('common.edit') }}
+            </ActionButton>
+
+            <ActionButton variant="danger" icon="delete" :disabled="isRowBusy(page.id)" @click="handleDelete(page)">
+              {{ t('common.delete') }}
+            </ActionButton>
           </div>
-        </article>
+        </td>
+      </template>
 
-        <div
-          v-if="isLoading"
-          class="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm"
-        >
-          Loading subscribe pages...
+      <template #card="{ item: page }">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-350">#{{ page.id }}</p>
+            <p class="font-semibold text-slate-900 dark:text-slate-100">{{ page.title || t('public_pages.fallback_title', { id: page.id }) }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-350 mt-1">{{ t('public_pages.owner_label', { owner: page.owner?.loginName || page.owner?.email || t('public_pages.no_owner') }) }}</p>
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-350">
+            {{ isRowBusy(page.id) ? t('common.updating') : '' }}
+          </div>
         </div>
 
-        <div
-          v-else-if="loadError"
-          class="px-4 py-8 text-center text-red-600 dark:text-red-400 text-sm"
-        >
-          {{ loadError }}
+        <div class="flex items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
+            <input
+              type="radio"
+              class="w-4 h-4 text-ext-wf1 border-slate-300 dark:border-slate-600 focus:ring-ext-wf2"
+              :checked="page.isDefault"
+              :disabled="isRowBusy(page.id)"
+              @change="handleSetDefault(page)"
+            >
+            {{ t('public_pages.table.default') }}
+          </label>
+
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-ext-wf1 focus:ring-ext-wf2 accent-ext-wf1"
+              :checked="page.active"
+              :disabled="isRowBusy(page.id)"
+              @change="handleToggleActive(page, $event)"
+            >
+            {{ t('public_pages.table.active') }}
+          </label>
         </div>
 
-        <div
-          v-else-if="subscribePages.length === 0"
-          class="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm"
-        >
-          No subscribe pages found.
+        <div class="grid grid-cols-2 gap-2">
+          <ActionButton block variant="info" icon="eye" :disabled="isRowBusy(page.id)" @click="handlePreview(page)">
+            {{ t('public_pages.preview') }}
+          </ActionButton>
+
+          <ActionButton block icon="edit" :disabled="isRowBusy(page.id)" @click="handleEdit(page)">
+            {{ t('common.edit') }}
+          </ActionButton>
+
+          <ActionButton block variant="danger" icon="delete" :disabled="isRowBusy(page.id)" @click="handleDelete(page)">
+            {{ t('common.delete') }}
+          </ActionButton>
         </div>
-      </div>
-    </div>
+      </template>
+    </BaseDataTable>
   </section>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Requests } from '@tatevikgr/rest-api-client'
-import BaseIcon from '../base/BaseIcon.vue'
+import BaseButton from '../base/BaseButton.vue'
+import ActionButton from '../base/ActionButton.vue'
+import BaseDataTable from '../base/BaseDataTable.vue'
 import { subscribePagesClient } from '../../api'
 
+const { t } = useI18n()
 const router = useRouter()
 const subscribePages = ref([])
 const isLoading = ref(false)
@@ -255,7 +169,7 @@ const loadSubscribePages = async () => {
   } catch (error) {
     console.error('Failed to load subscribe pages:', error)
     subscribePages.value = []
-    loadError.value = error?.message || 'Failed to load subscribe pages.'
+    loadError.value = error?.message || t('public_pages.errors.load_failed')
   } finally {
     isLoading.value = false
   }
@@ -288,7 +202,7 @@ const handleEdit = async (page) => {
 }
 
 const handleDelete = async (page) => {
-  const confirmed = window.confirm(`Delete subscribe page "${page.title || `#${page.id}`}"?`)
+  const confirmed = window.confirm(t('public_pages.delete_confirm', { title: page.title || `#${page.id}` }))
   if (!confirmed) {
     return
   }
@@ -299,7 +213,7 @@ const handleDelete = async (page) => {
       await loadSubscribePages()
     } catch (error) {
       console.error('Failed to delete subscribe page:', error)
-      window.alert(error?.message || 'Failed to delete subscribe page.')
+      window.alert(error?.message || t('public_pages.errors.delete_failed'))
     }
   })
 }
@@ -316,7 +230,7 @@ const handleToggleActive = async (page, event) => {
       page.active = checked
     } catch (error) {
       console.error('Failed to update subscribe page active state:', error)
-      window.alert(error?.message || 'Failed to update active state.')
+      window.alert(error?.message || t('public_pages.errors.active_failed'))
     }
   })
 }

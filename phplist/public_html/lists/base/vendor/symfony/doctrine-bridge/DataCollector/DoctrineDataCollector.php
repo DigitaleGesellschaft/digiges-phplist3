@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Doctrine\DataCollector;
 
+use Doctrine\DBAL\Logging\DebugStack;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\Persistence\ManagerRegistry;
@@ -18,6 +19,7 @@ use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
+use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
 use Symfony\Component\VarDumper\Caster\Caster;
 use Symfony\Component\VarDumper\Cloner\Stub;
 
@@ -26,21 +28,51 @@ use Symfony\Component\VarDumper\Cloner\Stub;
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */
-class DoctrineDataCollector extends DataCollector
+class DoctrineDataCollector extends DataCollector implements LateDataCollectorInterface
 {
     private array $connections;
     private array $managers;
+    private ?\stdClass $collectState = null;
+    private int $collectIndex = 0;
+
+    /**
+     * @var array<string, DebugStack>
+     */
+    private array $loggers = [];
 
     public function __construct(
         private ManagerRegistry $registry,
-        private DebugDataHolder $debugDataHolder,
+        private ?DebugDataHolder $debugDataHolder = null,
     ) {
         $this->connections = $registry->getConnectionNames();
         $this->managers = $registry->getManagerNames();
+
+        if (null === $debugDataHolder) {
+            trigger_deprecation('symfony/doctrine-bridge', '6.4', 'Not passing an instance of "%s" as "$debugDataHolder" to "%s()" is deprecated.', DebugDataHolder::class, __METHOD__);
+        }
     }
 
-    public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
+    /**
+     * Adds the stack logger for a connection.
+     *
+     * @return void
+     *
+     * @deprecated since Symfony 6.4, use a DebugDataHolder instead.
+     */
+    public function addLogger(string $name, DebugStack $logger)
     {
+        trigger_deprecation('symfony/doctrine-bridge', '6.4', '"%s()" is deprecated. Pass an instance of "%s" to the constructor instead.', __METHOD__, DebugDataHolder::class);
+
+        $this->loggers[$name] = $logger;
+    }
+
+    /**
+     * @return void
+     */
+    public function collect(Request $request, Response $response, ?\Throwable $exception = null)
+    {
+        $this->collectState ??= (object) ['index' => 0];
+        $this->collectIndex = ++$this->collectState->index;
         $this->data = [
             'queries' => $this->collectQueries(),
             'connections' => $this->connections,
@@ -48,44 +80,91 @@ class DoctrineDataCollector extends DataCollector
         ];
     }
 
+    public function lateCollect(): void
+    {
+        if ($this->collectState && $this->collectIndex === $this->collectState->index) {
+            $this->data['queries'] = $this->collectQueries();
+        }
+    }
+
     private function collectQueries(): array
     {
         $queries = [];
 
-        foreach ($this->debugDataHolder->getData() as $name => $data) {
-            $queries[$name] = $this->sanitizeQueries($name, $data);
+        if (null !== $this->debugDataHolder) {
+            foreach ($this->debugDataHolder->getData() as $name => $data) {
+                $queries[$name] = $this->sanitizeQueries($name, $data);
+            }
+
+            return $queries;
+        }
+
+        foreach ($this->loggers as $name => $logger) {
+            $queries[$name] = $this->sanitizeQueries($name, $logger->queries);
         }
 
         return $queries;
     }
 
-    public function reset(): void
+    /**
+     * @return void
+     */
+    public function reset()
     {
+        if ($this->collectState) {
+            $this->collectState->index = 0;
+            $this->collectState = null;
+        }
         $this->data = [];
-        $this->debugDataHolder->reset();
+
+        if (null !== $this->debugDataHolder) {
+            $this->debugDataHolder->reset();
+
+            return;
+        }
+
+        foreach ($this->loggers as $logger) {
+            $logger->queries = [];
+            $logger->currentQuery = 0;
+        }
     }
 
-    public function getManagers(): array
+    /**
+     * @return array
+     */
+    public function getManagers()
     {
         return $this->data['managers'];
     }
 
-    public function getConnections(): array
+    /**
+     * @return array
+     */
+    public function getConnections()
     {
         return $this->data['connections'];
     }
 
-    public function getQueryCount(): int
+    /**
+     * @return int
+     */
+    public function getQueryCount()
     {
         return array_sum(array_map('count', $this->data['queries']));
     }
 
-    public function getQueries(): array
+    /**
+     * @return array
+     */
+    public function getQueries()
     {
         return $this->data['queries'];
     }
 
-    public function getTime(): float
+    /**
+     * @return float
+     */
+    public function getTime()
     {
         $time = 0;
         foreach ($this->data['queries'] as $queries) {
@@ -151,19 +230,24 @@ class DoctrineDataCollector extends DataCollector
         if (!\is_array($query['types'])) {
             $query['types'] = [];
         }
+        $connection = $this->registry->getConnection($connectionName);
+
         foreach ($query['params'] as $j => $param) {
             $e = null;
             if (isset($query['types'][$j])) {
                 // Transform the param according to the type
                 $type = $query['types'][$j];
                 if (\is_string($type)) {
-                    $type = Type::getType($type);
+                    // doctrine/dbal 4.5 deprecates the static registry for a provider on the configuration
+                    $config = $connection->getConfiguration();
+                    $type = method_exists($config, 'getTypeProvider') ? $config->getTypeProvider()->get($type) : Type::getType($type);
                 }
                 if ($type instanceof Type) {
                     $query['types'][$j] = $type->getBindingType();
                     try {
-                        $param = $type->convertToDatabaseValue($param, $this->registry->getConnection($connectionName)->getDatabasePlatform());
-                    } catch (\TypeError|ConversionException) {
+                        $param = $type->convertToDatabaseValue($param, $connection->getDatabasePlatform());
+                    } catch (\TypeError $e) {
+                    } catch (ConversionException $e) {
                     }
                 }
             }

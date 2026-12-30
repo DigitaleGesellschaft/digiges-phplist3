@@ -25,11 +25,11 @@
         "symfony/deprecation-contracts": "^2.5|^3",
         "symfony/event-dispatcher": "^5.4|^6.0|^7.0",
         "symfony/http-kernel": "^6.2",
-        "symfony/http-foundation": "^6.2|^7.0",
+        "symfony/http-foundation": "^6.4.50|^7.4.23",
         "symfony/password-hasher": "^5.4|^6.0|^7.0",
-        "symfony/security-core": "^6.2|^7.0",
+        "symfony/security-core": "^6.4.53|^7.4.27",
         "symfony/security-csrf": "^5.4|^6.0|^7.0",
-        "symfony/security-http": "^6.3.6|^7.0",
+        "symfony/security-http": "^6.4.53|^7.4.27",
         "symfony/service-contracts": "^2.5|^3"
     },
     "require-dev": {
@@ -40,7 +40,7 @@
         "symfony/dom-crawler": "^5.4|^6.0|^7.0",
         "symfony/expression-language": "^5.4|^6.0|^7.0",
         "symfony/form": "^5.4|^6.0|^7.0",
-        "symfony/framework-bundle": "^6.4|^7.0",
+        "symfony/framework-bundle": "^6.4.49|^7.4.22",
         "symfony/http-client": "^5.4|^6.0|^7.0",
         "symfony/ldap": "^5.4|^6.0|^7.0",
         "symfony/process": "^5.4|^6.0|^7.0",

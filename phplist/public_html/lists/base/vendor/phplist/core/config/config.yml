@@ -14,7 +14,7 @@ framework:
       default_path: '%kernel.project_dir%/resources/translations'
       fallbacks: ['%locale%']
 
-    secret: '%secret%'
+    secret: '%app.secret%'
     router:
         resource: '%kernel.project_dir%/config/routing.yml'
         strict_requirements: ~
@@ -37,10 +37,11 @@ framework:
         save_path: '%kernel.application_dir%/var/sessions/%kernel.environment%'
         cookie_secure: auto
         cookie_samesite: lax
+        name: phpList4_session
     fragments: ~
     http_method_override: true
     assets: ~
     php_errors:
         log: true
     mailer:
-        dsn: '%app.mailer_dsn%'
+        dsn: '%mailer.dsn%'

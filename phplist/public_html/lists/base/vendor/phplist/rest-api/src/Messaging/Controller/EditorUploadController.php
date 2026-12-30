@@ -6,7 +6,7 @@ namespace PhpList\RestBundle\Messaging\Controller;
 
 use OpenApi\Attributes as OA;
 use PhpList\Core\Domain\Common\Validator\UploadDirectoryValidator;
-use PhpList\Core\Security\Authentication;
+use PhpList\Core\Domain\Identity\Service\Authentication;
 use PhpList\RestBundle\Common\Controller\BaseController;
 use PhpList\Core\Domain\Common\Service\UploadService;
 use PhpList\Core\Domain\Common\Service\DirectoryListingService;
@@ -32,7 +32,7 @@ class EditorUploadController extends BaseController
         private readonly UploadDirectoryValidator $uploadDirectoryValidator,
         private readonly EditorUploadNormalizer $editorUploadNormalizer,
         private readonly FileListingNormalizer $fileListingNormalizer,
-        #[Autowire('%phplist.upload_images_dir%')]
+        #[Autowire('%uploads.images_dir%')]
         private readonly string $uploadImagesDir,
     ) {
         parent::__construct($authentication, $validator);

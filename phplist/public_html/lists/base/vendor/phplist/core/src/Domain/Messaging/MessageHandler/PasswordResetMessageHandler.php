@@ -22,13 +22,15 @@ class PasswordResetMessageHandler
     }
 
     /**
-     * Process a subscriber confirmation message by sending the confirmation email
+     * Process a password reset message by sending the reset email
      */
     public function __invoke(PasswordResetMessage $message): void
     {
         $confirmationLink = $this->generateLink($message->getToken());
 
-        $subject = $this->translator->trans('Password Reset Request');
+        $locale = $message->getLocale();
+
+        $subject = $this->translator->trans('Password Reset Request', [], null, $locale);
 
         $textContent = $this->translator->trans(
             "Hello,\n\n" .
@@ -37,7 +39,9 @@ class PasswordResetMessageHandler
             "%token%\n\n" .
             "If you did not request this password reset, please ignore this email.\n\n" .
             'Thank you.',
-            ['%token%' => $message->getToken()]
+            ['%token%' => $message->getToken()],
+            null,
+            $locale
         );
 
         $htmlContent = $this->translator->trans(
@@ -49,9 +53,10 @@ class PasswordResetMessageHandler
             '<p>Thank you.</p>',
             [
                 '%confirmation_link%' => $confirmationLink,
-            ]
+            ],
+            null,
+            $locale
         );
-
 
         $email = (new Email())
             ->to($message->getEmail())

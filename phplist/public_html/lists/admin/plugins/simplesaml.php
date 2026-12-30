@@ -1,11 +1,9 @@
 <?php
 
 require_once dirname(__FILE__, 2) . '/defaultplugin.php';
-require_once __DIR__ . '/simplesaml/simplesamlphp/lib/_autoload.php';
 
 use SimpleSAML\Auth\Simple;
 use SimpleSAML\Session;
-use SimpleSAML\Utils\HTTP;
 
 class simplesaml extends phplistPlugin
 {
@@ -71,10 +69,10 @@ class simplesaml extends phplistPlugin
             'category' => self::CONFIG_CATEGORY,
         ],
         'saml_session_save_path' => [
-            'value' => '/var/lib/php/sessions',
-            'description' => 'SAML session save path',
+            'value' => '',
+            'description' => 'SAML session save path (leave empty to use the PHP default, it must match the phpList session save path)',
             'type' => 'text',
-            'allowempty' => 0,
+            'allowempty' => 1,
             'category' => self::CONFIG_CATEGORY,
         ],
         'saml_secret_salt' => [
@@ -95,8 +93,8 @@ class simplesaml extends phplistPlugin
     private const SETTINGS_FILE_NAME= 'settings.php';
     function __construct()
     {
-        if ( version_compare(PHP_VERSION, '7.4.0') >= 0) {
-            require_once(__DIR__ . '/simplesaml/simplesamlphp/lib/_autoload.php');
+        if (version_compare(PHP_VERSION, '8.1.0') >= 0) {
+            require_once __DIR__ . '/simplesaml/simplesamlphp/src/_autoload.php';
         }
         parent::__construct();
         $this->tables = $GLOBALS['tables'];
@@ -108,7 +106,11 @@ class simplesaml extends phplistPlugin
         }
         $this->settings[$this->name]['value'] = $dataToWrite[$this->name];
 
-        file_put_contents($filename, "<?php\n\nreturn " . var_export($dataToWrite, true) . ";\n");
+        $content = "<?php\n\nreturn " . var_export($dataToWrite, true) . ";\n";
+        if (!file_exists($filename) || file_get_contents($filename) !== $content) {
+            file_put_contents($filename, $content);
+        }
+
         if ($this->settings['saml_secret_salt']['value'] == getConfig('saml_secret_salt')) {
             $GLOBALS['msg'] = ($GLOBALS['I18N']->get('Please change saml secret salt').'<br/>');
         }
@@ -352,23 +354,41 @@ class simplesaml extends phplistPlugin
             foreach ($cookies as $cookie) {
                 $parts = explode('=', $cookie);
                 $name = trim($parts[0]);
+                // skip names setcookie() rejects (e.g. empty from a trailing ';'), it throws a ValueError on PHP 8
+                if ($name === '' || strpbrk($name, "=,; \t\r\n\013\014") !== false) {
+                    continue;
+                }
                 setcookie($name, '', time() - 1000);
                 setcookie($name, '', time() - 1000, '/');
             }
         }
 
-        $path = '/realms/' . getConfig('saml_realm');
+        foreach (['AUTH_SESSION_ID', 'KEYCLOAK_SESSION', 'KEYCLOAK_IDENTITY'] as $cookie) {
+            setcookie($cookie, '', [
+                'expires' => time() - 3600,
+                'path' => '/realms/' . getConfig('saml_realm') . '/',
+                'secure' => true,
+                'httponly' => true,
+                'samesite' => 'None',
+            ]);
+
+            setcookie($cookie, '', [
+                'expires' => time() - 3600,
+                'path' => '/realms/master/',
+                'domain' => 'localhost',
+                'secure' => true,
+                'httponly' => true,
+                'samesite' => 'None',
+            ]);
+        }
 
         session_destroy();
-        HTTP::setCookie('SimpleSAMLAuthToken', '', ['expires' => time() - 3600]);
-        HTTP::setCookie('AUTH_SESSION_ID', '', ['expires' => time() - 3600, 'path' => $path]);
-        HTTP::setCookie('KEYCLOAK_SESSION', '', ['expires' => time() - 3600, 'path' => $path]);
-        HTTP::setCookie('KEYCLOAK_IDENTITY', '', ['expires' => time() - 3600, 'path' => $path]);
+
         header('Location: ' . $_SERVER['HTTP_REFERER']);
     }
 
     public function dependencyCheck(): array
     {
-        return ['PHP version 7.4 or up'  => version_compare(PHP_VERSION, '7.4.0') >= 0];
+        return ['PHP version 8.1 or up' => version_compare(PHP_VERSION, '8.1.0') >= 0];
     }
 }

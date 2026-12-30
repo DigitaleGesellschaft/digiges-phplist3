@@ -55,6 +55,9 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('options'),
                 service('logger')->nullOnInvalid(),
                 abstract_arg('token verifier'),
+                abstract_arg('signature properties'),
+                service('property_accessor')->nullOnInvalid(),
+                abstract_arg('realm'),
             ])
             ->tag('monolog.logger', ['channel' => 'security'])
 
@@ -86,7 +89,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 abstract_arg('remember me handler'),
                 param('kernel.secret'),
-                service('security.token_storage'),
+                service('security.untracked_token_storage'),
                 abstract_arg('options'),
                 service('logger')->nullOnInvalid(),
             ])

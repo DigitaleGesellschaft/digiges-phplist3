@@ -37,7 +37,7 @@ require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'Rate
 require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'UidConfig.php';
 require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'HtmlSanitizerConfig.php';
 require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'WebhookConfig.php';
-require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'RemoteeventConfig.php';
+require_once __DIR__.\DIRECTORY_SEPARATOR.'Framework'.\DIRECTORY_SEPARATOR.'RemoteEventConfig.php';
 
 use Symfony\Component\Config\Loader\ParamConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -97,7 +97,7 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
     private $uid;
     private $htmlSanitizer;
     private $webhook;
-    private $remoteevent;
+    private $remoteEvent;
     private $_usedProperties = [];
 
     /**
@@ -757,7 +757,7 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
 
     /**
      * Scheduler configuration
-     * @default {"enabled":false}
+     * @default {"enabled":true}
     */
     public function scheduler(array $value = []): \Symfony\Config\Framework\SchedulerConfig
     {
@@ -938,16 +938,16 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
      * RemoteEvent configuration
      * @default {"enabled":false}
     */
-    public function remoteevent(array $value = []): \Symfony\Config\Framework\RemoteeventConfig
+    public function remoteEvent(array $value = []): \Symfony\Config\Framework\RemoteEventConfig
     {
-        if (null === $this->remoteevent) {
-            $this->_usedProperties['remoteevent'] = true;
-            $this->remoteevent = new \Symfony\Config\Framework\RemoteeventConfig($value);
+        if (null === $this->remoteEvent) {
+            $this->_usedProperties['remoteEvent'] = true;
+            $this->remoteEvent = new \Symfony\Config\Framework\RemoteEventConfig($value);
         } elseif (0 < \func_num_args()) {
-            throw new InvalidConfigurationException('The node created by "remoteevent()" has already been initialized. You cannot pass values the second time you call remoteevent().');
+            throw new InvalidConfigurationException('The node created by "remoteEvent()" has already been initialized. You cannot pass values the second time you call remoteEvent().');
         }
 
-        return $this->remoteevent;
+        return $this->remoteEvent;
     }
 
     public function getExtensionAlias(): string
@@ -1199,7 +1199,7 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
 
         if (array_key_exists('scheduler', $value)) {
             $this->_usedProperties['scheduler'] = true;
-            $this->scheduler = \is_array($value['scheduler']) ? new \Symfony\Config\Framework\SchedulerConfig($value['scheduler']) : $value['scheduler'];
+            $this->scheduler = new \Symfony\Config\Framework\SchedulerConfig($value['scheduler']);
             unset($value['scheduler']);
         }
 
@@ -1257,10 +1257,10 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
             unset($value['webhook']);
         }
 
-        if (array_key_exists('remote-event', $value)) {
-            $this->_usedProperties['remoteevent'] = true;
-            $this->remoteevent = \is_array($value['remote-event']) ? new \Symfony\Config\Framework\RemoteeventConfig($value['remote-event']) : $value['remote-event'];
-            unset($value['remote-event']);
+        if (array_key_exists('remote_event', $value)) {
+            $this->_usedProperties['remoteEvent'] = true;
+            $this->remoteEvent = \is_array($value['remote_event']) ? new \Symfony\Config\Framework\RemoteEventConfig($value['remote_event']) : $value['remote_event'];
+            unset($value['remote_event']);
         }
 
         if ([] !== $value) {
@@ -1392,7 +1392,7 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
             $output['messenger'] = $this->messenger->toArray();
         }
         if (isset($this->_usedProperties['scheduler'])) {
-            $output['scheduler'] = $this->scheduler instanceof \Symfony\Config\Framework\SchedulerConfig ? $this->scheduler->toArray() : $this->scheduler;
+            $output['scheduler'] = $this->scheduler->toArray();
         }
         if (isset($this->_usedProperties['disallowSearchEngineIndex'])) {
             $output['disallow_search_engine_index'] = $this->disallowSearchEngineIndex;
@@ -1421,8 +1421,8 @@ class FrameworkConfig implements \Symfony\Component\Config\Builder\ConfigBuilder
         if (isset($this->_usedProperties['webhook'])) {
             $output['webhook'] = $this->webhook instanceof \Symfony\Config\Framework\WebhookConfig ? $this->webhook->toArray() : $this->webhook;
         }
-        if (isset($this->_usedProperties['remoteevent'])) {
-            $output['remote-event'] = $this->remoteevent instanceof \Symfony\Config\Framework\RemoteeventConfig ? $this->remoteevent->toArray() : $this->remoteevent;
+        if (isset($this->_usedProperties['remoteEvent'])) {
+            $output['remote_event'] = $this->remoteEvent instanceof \Symfony\Config\Framework\RemoteEventConfig ? $this->remoteEvent->toArray() : $this->remoteEvent;
         }
 
         return $output;

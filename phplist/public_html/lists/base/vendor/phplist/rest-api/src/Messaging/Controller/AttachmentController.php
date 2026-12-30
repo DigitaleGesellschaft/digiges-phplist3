@@ -7,7 +7,7 @@ namespace PhpList\RestBundle\Messaging\Controller;
 use OpenApi\Attributes as OA;
 use PhpList\Core\Domain\Messaging\Model\Attachment;
 use PhpList\Core\Domain\Messaging\Service\AttachmentDownloadService;
-use PhpList\Core\Security\Authentication;
+use PhpList\Core\Domain\Identity\Service\Authentication;
 use PhpList\RestBundle\Common\Controller\BaseController;
 use PhpList\RestBundle\Common\Validator\RequestValidator;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -44,7 +44,8 @@ class AttachmentController extends BaseController
             ),
             new OA\Parameter(
                 name: 'uid',
-                description: 'Download token (subscriber email or word "forwarded")',
+                description: 'Signed download token from the attachment link in the campaign email. '
+                    . 'It is only valid for the attachment it was issued for.',
                 in: 'query',
                 required: true,
                 schema: new OA\Schema(type: 'string')
@@ -75,7 +76,7 @@ class AttachmentController extends BaseController
         }
 
         return new StreamedResponse(
-            callback: function () use ($downloadable) {
+            function () use ($downloadable) {
                 $stream = $downloadable->content;
 
                 if ($stream->isSeekable()) {

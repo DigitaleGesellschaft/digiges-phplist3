@@ -4,20 +4,25 @@ services:
     autoconfigure: true
     public: false
 
-  PhpList\Core\Bounce\Service\Processor\PopBounceProcessor:
+  PhpList\Core\Domain\Messaging\Service\Processor\PopBounceProcessor:
     arguments:
-      $host: '%imap_bounce.host%'
-      $port: '%imap_bounce.port%'
-      $mailboxNames: '%imap_bounce.mailbox_name%'
+      $host: '%bounce.imap.host%'
+      $port: '%bounce.imap.port%'
+      $mailboxNames: '%bounce.imap.mailbox_name%'
+      $protocol: '%bounce.imap.protocol%'
+      $encryption: '%bounce.imap.encryption%'
+      $validateCert: '%bounce.imap.validate_cert%'
     tags: ['phplist.bounce_protocol_processor']
 
-  PhpList\Core\Bounce\Service\Processor\MboxBounceProcessor:
+  PhpList\Core\Domain\Messaging\Service\Processor\MboxBounceProcessor:
+    arguments:
+      $defaultMailbox: '%bounce.imap.mailbox%'
     tags: ['phplist.bounce_protocol_processor']
 
-  PhpList\Core\Bounce\Service\Processor\AdvancedBounceRulesProcessor: ~
+  PhpList\Core\Domain\Messaging\Service\Processor\AdvancedBounceRulesProcessor: ~
 
-  PhpList\Core\Bounce\Service\Processor\UnidentifiedBounceReprocessor: ~
+  PhpList\Core\Domain\Messaging\Service\Processor\UnidentifiedBounceReprocessor: ~
 
-  PhpList\Core\Bounce\Service\Processor\BounceDataProcessor: ~
+  PhpList\Core\Domain\Messaging\Service\Processor\BounceDataProcessor: ~
 
   PhpList\Core\Domain\Subscription\Service\SubscribePagePlaceholderProcessor: ~

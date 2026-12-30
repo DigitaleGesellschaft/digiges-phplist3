@@ -9,7 +9,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use PhpList\Core\Domain\Common\Repository\AbstractRepository;
 use PhpList\Core\Domain\Subscription\Model\UserBlacklist;
-use PhpList\Core\Domain\Subscription\Model\UserBlacklistData;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 class UserBlacklistRepository extends AbstractRepository
@@ -24,16 +23,7 @@ class UserBlacklistRepository extends AbstractRepository
 
     public function findBlacklistInfoByEmail(string $email): ?UserBlacklist
     {
-        $queryBuilder = $this->getEntityManager()->createQueryBuilder();
-
-        $queryBuilder->select('ub.email, ub.added, ubd.data AS reason')
-            ->from(UserBlacklist::class, 'ub')
-            ->innerJoin(UserBlacklistData::class, 'ubd', 'WITH', 'ub.email = ubd.email')
-            ->where('ub.email = :email')
-            ->setParameter('email', $email)
-            ->setMaxResults(1);
-
-        return $queryBuilder->getQuery()->getOneOrNullResult();
+        return $this->findOneByEmail($email);
     }
 
     public function findOneByEmail(string $email): ?UserBlacklist
@@ -57,5 +47,29 @@ class UserBlacklistRepository extends AbstractRepository
             ->setParameter('cutoff', $cutoff)
             ->getQuery()
             ->getOneOrNullResult() !== null;
+    }
+
+    /**
+     * Batch variant of isEmailBlacklisted(): returns the given emails (lowercased) that are blacklisted.
+     *
+     * @param string[] $emails
+     * @return string[]
+     */
+    public function findBlacklistedEmails(array $emails): array
+    {
+        if ($emails === []) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('ub')
+            ->select('ub.email')
+            ->where('ub.email IN (:emails)')
+            ->andWhere('ub.added < :cutoff')
+            ->setParameter('emails', array_values($emails))
+            ->setParameter('cutoff', new DateTimeImmutable())
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_map(static fn(array $row): string => strtolower($row['email']), $rows);
     }
 }

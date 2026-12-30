@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PhpList\Core\Domain\Identity\Service\Manager;
 
 use PhpList\Core\Domain\Common\Model\PaginatedResult;
-use PhpList\Core\Domain\Identity\Exception\AttributeDefinitionCreationException;
+use PhpList\Core\Domain\Common\Exception\AttributeDefinitionCreationException;
 use PhpList\Core\Domain\Identity\Model\AdminAttributeDefinition;
 use PhpList\Core\Domain\Identity\Model\Dto\AdminAttributeDefinitionDto;
 use PhpList\Core\Domain\Identity\Repository\AdminAttributeDefinitionRepository;
@@ -49,7 +49,10 @@ class AdminAttributeDefinitionManager
     ): AdminAttributeDefinition {
         $existingAttribute = $this->definitionRepository->findOneByName($attributeDefinitionDto->name);
         if ($existingAttribute && $existingAttribute->getId() !== $attributeDefinition->getId()) {
-            throw new AttributeDefinitionCreationException('Another attribute with this name already exists.', 409);
+            throw new AttributeDefinitionCreationException(
+                $this->translator->trans('Another attribute with this name already exists.'),
+                409
+            );
         }
         $this->attributeTypeValidator->validate($attributeDefinitionDto->type);
 

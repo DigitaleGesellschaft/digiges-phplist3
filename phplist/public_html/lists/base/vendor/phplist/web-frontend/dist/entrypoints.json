@@ -1,0 +1,37 @@
+{
+  "entrypoints": {
+    "app": {
+      "js": [
+        "/build/runtime.07ec7987.js",
+        "/build/app.6bfa0d5d.js"
+      ],
+      "css": [
+        "/build/app.d06ccee2.css"
+      ]
+    },
+    "styles": {
+      "js": [
+        "/build/runtime.07ec7987.js"
+      ],
+      "css": [
+        "/build/styles.d06ccee2.css"
+      ]
+    },
+    "color": {
+      "js": [
+        "/build/runtime.07ec7987.js"
+      ],
+      "css": [
+        "/build/color.01206175.css"
+      ]
+    },
+    "subscribe": {
+      "js": [
+        "/build/runtime.07ec7987.js"
+      ],
+      "css": [
+        "/build/subscribe.f3c3dcbd.css"
+      ]
+    }
+  }
+}

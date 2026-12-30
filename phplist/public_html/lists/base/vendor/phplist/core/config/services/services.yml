@@ -9,6 +9,14 @@ services:
     autoconfigure: true
     public: true
 
+  PhpList\Core\Domain\Subscription\Service\TldListService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Subscription\Service\EmailTldValidator:
+    autowire: true
+    autoconfigure: true
+
   PhpList\Core\Domain\Subscription\Service\SubscriberCsvImporter:
     autowire: true
     autoconfigure: true
@@ -23,6 +31,10 @@ services:
     autoconfigure: true
 
   PhpList\Core\Domain\Messaging\Service\ForwardingGuard:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\EventSubscriber\InjectedByHeaderSubscriber:
     autowire: true
     autoconfigure: true
 
@@ -56,7 +68,31 @@ services:
     autoconfigure: true
     public: true
 
+  PhpList\Core\Domain\Messaging\Service\CliCampaignCreator:
+    autowire: true
+    autoconfigure: true
+
   PhpList\Core\Domain\Analytics\Service\LinkTrackService:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Analytics\Service\LinkRewriter:
+    autowire: true
+
+  PhpList\Core\Domain\Analytics\Service\AnalyticsTrackingService:
+    autowire: true
+
+  PhpList\Core\Domain\Analytics\Service\LinkTrackTokenService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Analytics\Service\LinkClickService:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  PhpList\Core\Domain\Analytics\Service\AnalyticsService:
     autowire: true
     autoconfigure: true
     public: true
@@ -72,6 +108,15 @@ services:
       $mailqueueBatchSize: '%messaging.mail_queue_batch_size%'
       $mailqueueBatchPeriod: '%messaging.mail_queue_period%'
       $mailqueueThrottle: '%messaging.mail_queue_throttle%'
+
+  PhpList\Core\Domain\Messaging\Service\DomainRateLimiter:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $enabled: '%messaging.use_domain_throttle%'
+      $domainBatchSize: '%messaging.domain_batch_size%'
+      $domainBatchPeriod: '%messaging.domain_batch_period%'
+      $autoThrottle: '%messaging.domain_auto_throttle%'
 
   PhpList\Core\Domain\Common\SystemInfoCollector:
     autowire: true
@@ -96,6 +141,14 @@ services:
     autoconfigure: true
 
   PhpList\Core\Domain\Messaging\Service\AttachmentAdder:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\AttachmentLinkBuilder:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\AttachmentDownloadTokenService:
     autowire: true
     autoconfigure: true
 
@@ -129,69 +182,94 @@ services:
     arguments:
       $documentRoot: '%kernel.project_dir%/public'
       # Reuse upload_images_dir for editorImagesDir if a dedicated parameter is absent
-      $editorImagesDir: '%phplist.upload_images_dir%'
+      $editorImagesDir: '%uploads.images_dir%'
       $embedExternalImages: '%messaging.embed_external_images%'
       $embedUploadedImages: '%messaging.embed_uploaded_images%'
-      $uploadImagesDir: '%phplist.upload_images_dir%'
+      $uploadImagesDir: '%uploads.images_dir%'
 
   PhpList\Core\Domain\Messaging\Service\RateLimitedCampaignMailer:
     autowire: true
     autoconfigure: true
 
-  PhpList\Core\Bounce\Service\ConsecutiveBounceHandler:
+  PhpList\Core\Domain\Messaging\Service\ConsecutiveBounceHandler:
     autowire: true
     autoconfigure: true
     arguments:
-      $unsubscribeThreshold: '%imap_bounce.unsubscribe_threshold%'
-      $blacklistThreshold: '%imap_bounce.blacklist_threshold%'
+      $unsubscribeThreshold: '%bounce.unsubscribe_threshold%'
+      $blacklistThreshold: '%bounce.blacklist_threshold%'
 
   Webklex\PHPIMAP\ClientManager: ~
 
-  PhpList\Core\Bounce\Service\WebklexImapClientFactory:
+  PhpList\Core\Domain\Messaging\Service\WebklexImapClientFactory:
     autowire: true
     autoconfigure: true
     arguments:
-      $mailbox: '%imap_bounce.mailbox%'#  e.g. "{imap.example.com:993/imap/ssl}INBOX" or "/var/mail/user"
-      $host: '%imap_bounce.host%'
-      $port: '%imap_bounce.port%'
-      $encryption: '%imap_bounce.encryption%'
-      $username: '%imap_bounce.email%'
-      $password: '%imap_bounce.password%'
-      $protocol: '%imap_bounce.protocol%'
+      $mailbox: '%bounce.imap.mailbox%'#  e.g. "{imap.example.com:993/imap/ssl}INBOX" or "/var/mail/user"
+      $host: '%bounce.imap.host%'
+      $port: '%bounce.imap.port%'
+      $encryption: '%bounce.imap.encryption%'
+      $username: '%bounce.email%'
+      $password: '%bounce.imap.password%'
+      $protocol: '%bounce.imap.protocol%'
+      $validateCert: '%bounce.imap.validate_cert%'
 
   PhpList\Core\Domain\Common\Mail\NativeImapMailReader:
     arguments:
-      $username: '%imap_bounce.email%'
-      $password: '%imap_bounce.password%'
+      $username: '%bounce.email%'
+      $password: '%bounce.imap.password%'
 
-  PhpList\Core\Bounce\Service\NativeBounceProcessingService:
+  PhpList\Core\Domain\Messaging\Service\NativeBounceProcessingService:
     autowire: true
     autoconfigure: true
     arguments:
-      $purgeProcessed: '%imap_bounce.purge%'
-      $purgeUnprocessed: '%imap_bounce.purge_unprocessed%'
+      $purgeProcessed: '%bounce.purge%'
+      $purgeUnprocessed: '%bounce.purge_unprocessed%'
 
-  PhpList\Core\Bounce\Service\WebklexBounceProcessingService:
+  PhpList\Core\Domain\Messaging\Service\WebklexBounceProcessingService:
     autowire: true
     autoconfigure: true
     arguments:
-      $purgeProcessed: '%imap_bounce.purge%'
-      $purgeUnprocessed: '%imap_bounce.purge_unprocessed%'
+      $purgeProcessed: '%bounce.purge%'
+      $purgeUnprocessed: '%bounce.purge_unprocessed%'
 
-  PhpList\Core\Bounce\Service\LockService:
+  PhpList\Core\Domain\Messaging\Service\LockService:
     autowire: true
     autoconfigure: true
 
-  PhpList\Core\Bounce\Service\SubscriberBlacklistService:
+  PhpList\Core\Domain\Messaging\Service\SubscriberBlacklistService:
     autowire: true
     autoconfigure: true
 
-  PhpList\Core\Bounce\Service\MessageParser:
+  PhpList\Core\Domain\Messaging\Service\MessageParser:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\MessageStatusUpdater:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\SystemNotificationMailer:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\CampaignExclusionService:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\CampaignAdminNotifier:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\CampaignEmailSender:
+    autowire: true
+    autoconfigure: true
+
+  PhpList\Core\Domain\Messaging\Service\CampaignSendingLoop:
     autowire: true
     autoconfigure: true
 
   _instanceof:
-    PhpList\Core\Bounce\Service\Handler\BounceActionHandlerInterface:
+    PhpList\Core\Domain\Messaging\Service\Handler\BounceActionHandlerInterface:
       tags:
         - { name: 'phplist.bounce_action_handler' }
 
@@ -210,6 +288,11 @@ services:
     autowire: true
     autoconfigure: true
     public: true
+
+  PhpList\Core\Domain\Identity\Service\Notification\:
+    resource: '../../src/Domain/Identity/Service/Notification/*.php'
+    autowire: true
+    autoconfigure: true
 
   PhpList\Core\Domain\Identity\Service\AdminNotifier:
     autowire: true
@@ -265,8 +348,8 @@ services:
     autoconfigure: true
     arguments:
       $useManualTextPart: '%messaging.use_manual_text_part%'
-      $uploadImageDir: '%phplist.upload_images_dir%'
-      $publicSchema: '%phplist.public_schema%'
+      $uploadImageDir: '%uploads.images_dir%'
+      $publicSchema: '%app.public_schema%'
 
   PhpList\Core\Domain\Common\Service\UploadService:
     autowire: true
